@@ -254,7 +254,8 @@ async function loadAssets() {
     portalVfx: "assets/chibi_map/portal_vfx.jpg",
     propsV2: "assets/chibi_map/dungeon_props_v2.jpg",
     trapsSheet: "assets/chibi_map/traps_sheet.jpg",
-    woodChestGs: "assets/chibi_map/chest_wood_gs.jpg",
+    woodClosedHd: "assets/chibi_map/chest_wood_closed_hd.jpg",
+    woodOpenHd: "assets/chibi_map/chest_wood_open_hd.jpg",
   };
   for (const [key, src] of Object.entries(mapFiles)) {
     tasks.push(
@@ -320,8 +321,9 @@ async function loadAssets() {
 
     // Clear tiny corner watermark if green-screen
     if (bgMode === "green") {
-      for (let y = Math.max(0, h - 38); y < h; y++) {
-        for (let x = Math.max(0, w - 38); x < w; x++) {
+      const wm = Math.max(40, Math.round(w * 0.08));
+      for (let y = Math.max(0, h - wm); y < h; y++) {
+        for (let x = Math.max(0, w - wm); x < w; x++) {
           const idx = (y * w + x) * 4;
           d[idx + 3] = 0;
         }
@@ -329,10 +331,10 @@ async function loadAssets() {
     }
 
     const visited = new Uint8Array(w * h);
+    const greennessAt = (idx) => d[idx + 1] - Math.max(d[idx], d[idx + 2]);
     const isBg = (idx) => {
-      const r = d[idx], g = d[idx + 1], b = d[idx + 2];
-      if (bgMode === "green") return g > 130 && g > r * 1.35 && g > b * 1.35;
-      return r > 230 && g > 230 && b > 230;
+      if (bgMode === "green") return d[idx + 1] > 85 && greennessAt(idx) > 28;
+      return d[idx] > 230 && d[idx + 1] > 230 && d[idx + 2] > 230;
     };
     const queue = [];
     for (let x = 0; x < w; x++) queue.push(x, (h - 1) * w + x);
@@ -343,7 +345,20 @@ async function loadAssets() {
       visited[p] = 1;
       const idx = p * 4;
       if (d[idx + 3] === 0 || !isBg(idx)) continue;
-      d[idx + 3] = 0;
+
+      if (bgMode === "green") {
+        const gness = greennessAt(idx);
+        if (gness >= 95) {
+          d[idx + 3] = 0;
+        } else {
+          // Smooth anti-aliased alpha + complete green despill
+          d[idx + 3] = Math.round(((95 - gness) / 67) * 255);
+          d[idx + 1] = Math.max(d[idx], d[idx + 2]);
+        }
+      } else {
+        d[idx + 3] = 0;
+      }
+
       const x = p % w;
       const y = (p - x) / w;
       if (x > 0 && !visited[p - 1]) queue.push(p - 1);
@@ -358,14 +373,13 @@ async function loadAssets() {
         const idx = p * 4;
         if (d[idx + 3] === 0) continue;
         if (x > 0 && x < w - 1 && y > 0 && y < h - 1) {
-          const hasZeroNeighbor =
-            d[(p - 1) * 4 + 3] === 0 ||
-            d[(p + 1) * 4 + 3] === 0 ||
-            d[(p - w) * 4 + 3] === 0 ||
-            d[(p + w) * 4 + 3] === 0;
-          if (hasZeroNeighbor) {
+          const hasTransparentNeighbor =
+            d[(p - 1) * 4 + 3] < 220 ||
+            d[(p + 1) * 4 + 3] < 220 ||
+            d[(p - w) * 4 + 3] < 220 ||
+            d[(p + w) * 4 + 3] < 220;
+          if (hasTransparentNeighbor) {
             if (bgMode === "green") {
-              // Despill green fringe on border pixels
               const maxRB = Math.max(d[idx], d[idx + 2]);
               if (d[idx + 1] > maxRB) d[idx + 1] = maxRB;
             } else {
@@ -413,12 +427,13 @@ async function loadAssets() {
     mapImages.trapActive = sliceAndKeyCell(ts, 2 * tw, 0, tw, th);
     mapImages.trapPoison = sliceAndKeyCell(ts, 3 * tw, 0, tw, th);
   }
-  if (mapImages.woodChestGs) {
-    const wc = mapImages.woodChestGs;
-    const ww = wc.width / 2;
-    const wh = wc.height;
-    mapImages.chestT1 = sliceAndKeyCell(wc, 0, 0, ww, wh, "green");
-    mapImages.chestOpenT1 = sliceAndKeyCell(wc, ww, 0, ww, wh, "green");
+  if (mapImages.woodClosedHd) {
+    const wc = mapImages.woodClosedHd;
+    mapImages.chestT1 = sliceAndKeyCell(wc, 0, 0, wc.width, wc.height, "green");
+  }
+  if (mapImages.woodOpenHd) {
+    const wo = mapImages.woodOpenHd;
+    mapImages.chestOpenT1 = sliceAndKeyCell(wo, 0, 0, wo.width, wo.height, "green");
   }
 
   document.getElementById("loading-overlay").classList.add("hidden");
