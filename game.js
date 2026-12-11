@@ -50,7 +50,7 @@ const keys = {};
 const mouse = { x: 0, y: 0, worldX: 0, worldY: 0, down: false };
 
 // Map & Game state
-let currentMapId = 1;
+let currentMapId = 2;
 let mapGrid = []; // 1 = wall, 0 = floor, 2 = water, 3 = bridge, 4 = lava
 let exploredGrid = [];
 let rooms = [];
