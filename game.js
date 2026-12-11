@@ -295,24 +295,21 @@ class DungeonScene extends Phaser.Scene {
     const fCtx = floorCanvas.getContext("2d");
     const floorImgs = Array.from({ length: 9 }, (_, i) => this.textures.get(`m1_floor_${i}`).getSourceImage());
     const isWallTile = (rr, cc) => (rr < 0 || rr >= MAP_ROWS || cc < 0 || cc >= MAP_COLS ? true : this.mapGrid[rr][cc] === 1);
+    const trapSet = new Set((mapData.traps || []).map(([tc, tr]) => `${tc},${tr}`));
     for (let r = 0; r < MAP_ROWS; r++) {
       for (let c = 0; c < MAP_COLS; c++) {
         if (this.mapGrid[r][c] === 1) continue;
         const hash = ((c * 73856093) ^ (r * 19349663)) >>> 0;
-        const nearWall = isWallTile(r - 1, c) || isWallTile(r + 1, c) || isWallTile(r, c - 1) || isWallTile(r, c + 1);
         let tileIdx = 0;
-        if (r <= 4 && c >= 14 && c <= 24) {
-          tileIdx = hash % 3 === 0 ? 6 : 0; // Boss chamber patterned tiles
-        } else if (nearWall && hash % 4 === 0) {
-          tileIdx = 8; // Border trim tile
+        if ((r <= 4 && c >= 14 && c <= 24) || (r >= 6 && r <= 10 && c >= 2 && c <= 12)) {
+          tileIdx = (c + r) % 2 === 0 ? 6 : 0; // Boss chamber & Ritual sanctum patterned floor
+        } else if (trapSet.has(`${c},${r}`)) {
+          tileIdx = 3; // Blood stain only under traps
         } else {
           const roll = hash % 100;
-          if (roll < 64) tileIdx = 0;
-          else if (roll < 78) tileIdx = 1; // Cracked
-          else if (roll < 87) tileIdx = 2; // Moss
-          else if (roll < 93) tileIdx = 4; // Dirty
-          else if (roll < 97) tileIdx = 6; // Patterned
-          else tileIdx = 3; // Blood stain
+          if (roll < 82) tileIdx = 0;      // Clean stone floor
+          else if (roll < 92) tileIdx = 1; // Cracked stone
+          else tileIdx = 2;                // Mossy stone
         }
         fCtx.drawImage(floorImgs[tileIdx], c * TILE, r * TILE, TILE + 1, TILE + 1);
       }
@@ -753,15 +750,23 @@ class DungeonScene extends Phaser.Scene {
     }
   }
 
-  buildWallRows(wallKey = "raw_wall", wallTopKey = "raw_wall_top") {
+  buildWallRows(wallKey = "m1_wall_8") {
     const isWall = (r, c) => (r < 0 || r >= MAP_ROWS || c < 0 || c >= MAP_COLS ? true : this.mapGrid[r][c] === 1);
-    const wallTopImg = this.textures.get(wallTopKey).getSourceImage();
     const wallImg = this.textures.get(wallKey).getSourceImage();
 
+    // Clean flat dark-slate stone cap matching the top-down dungeon wall style
     const patCanvas = document.createElement("canvas");
-    patCanvas.width = 288; patCanvas.height = 288;
-    patCanvas.getContext("2d").drawImage(wallTopImg, 0, 0, 288, 288);
-    const wallTopPattern = patCanvas.getContext("2d").createPattern(patCanvas, "repeat");
+    patCanvas.width = 96; patCanvas.height = 96;
+    const pCtx = patCanvas.getContext("2d");
+    pCtx.fillStyle = "#2b3440";
+    pCtx.fillRect(0, 0, 96, 96);
+    pCtx.strokeStyle = "#1f2730";
+    pCtx.lineWidth = 2;
+    pCtx.strokeRect(1, 1, 46, 46);
+    pCtx.strokeRect(49, 1, 46, 46);
+    pCtx.strokeRect(1, 49, 46, 46);
+    pCtx.strokeRect(49, 49, 46, 46);
+    const wallTopPattern = pCtx.createPattern(patCanvas, "repeat");
 
     const shadowGfx = this.add.graphics().setDepth(-80);
 
@@ -807,12 +812,13 @@ class DungeonScene extends Phaser.Scene {
         }
 
         if (sFloor) {
-          const srcY = Math.floor(wallImg.height * 0.36);
-          rCtx.drawImage(wallImg, 0, srcY, wallImg.width, wallImg.height - srcY, wx, capH, TILE + 1, TILE - capH);
-          rCtx.fillStyle = "rgba(255, 255, 255, 0.14)";
-          rCtx.fillRect(wx, capH - 6, TILE + 1, 3);
+          const srcY = Math.floor(wallImg.height * 0.22);
+          const srcH = Math.floor(wallImg.height * 0.72);
+          rCtx.drawImage(wallImg, 0, srcY, wallImg.width, srcH, wx, capH, TILE + 1, TILE - capH);
+          rCtx.fillStyle = "rgba(255, 255, 255, 0.16)";
+          rCtx.fillRect(wx, capH - 5, TILE + 1, 3);
           rCtx.fillStyle = "#090c12";
-          rCtx.fillRect(wx, capH - 3, TILE + 1, 3);
+          rCtx.fillRect(wx, capH - 2, TILE + 1, 2);
           rCtx.fillRect(wx, TILE - 4, TILE + 1, 4);
         }
         if (nFloor) {
