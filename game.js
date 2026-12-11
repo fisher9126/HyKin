@@ -178,6 +178,12 @@ async function loadAssets() {
     chibiWall: "assets/chibi_map/wall_block.jpg",
     chibiWallTop: "assets/chibi_map/wall_top.jpg",
     portalVfx: "assets/chibi_map/portal_vfx.jpg",
+    chestT1: "assets/chibi_map/chest_t1_wood.jpg",
+    chestT2: "assets/chibi_map/chest_t2_iron.jpg",
+    chestT3: "assets/chibi_map/chest_closed.jpg",
+    chestT4: "assets/chibi_map/chest_t4_diamond.jpg",
+    chestT5: "assets/chibi_map/chest_t5_mythic.jpg",
+    chestOpen: "assets/chibi_map/chest_open.jpg",
   };
   for (const [key, src] of Object.entries(mapFiles)) {
     tasks.push(
@@ -227,6 +233,60 @@ async function loadAssets() {
     const cCtx = cCanvas.getContext("2d");
     cCtx.drawImage(mapImages.chibiWallTop, 0, 0, 288, 288);
     wallTopPattern = ctx.createPattern(cCanvas, "repeat");
+  }
+
+  // Clean edge-connected white background removal with anti-aliased halo cleanup
+  const keyOutWhiteBg = (img) => {
+    const sz = 256;
+    const c = document.createElement("canvas");
+    c.width = sz;
+    c.height = sz;
+    const cx = c.getContext("2d");
+    cx.drawImage(img, 0, 0, sz, sz);
+    const imgData = cx.getImageData(0, 0, sz, sz);
+    const d = imgData.data;
+    const visited = new Uint8Array(sz * sz);
+    const isWhite = (idx) => d[idx] > 230 && d[idx + 1] > 230 && d[idx + 2] > 230;
+    const queue = [];
+    for (let x = 0; x < sz; x++) queue.push(x, (sz - 1) * sz + x);
+    for (let y = 1; y < sz - 1; y++) queue.push(y * sz, y * sz + (sz - 1));
+    while (queue.length > 0) {
+      const p = queue.pop();
+      if (visited[p]) continue;
+      visited[p] = 1;
+      const idx = p * 4;
+      if (!isWhite(idx)) continue;
+      d[idx + 3] = 0;
+      const x = p % sz;
+      const y = (p - x) / sz;
+      if (x > 0 && !visited[p - 1]) queue.push(p - 1);
+      if (x < sz - 1 && !visited[p + 1]) queue.push(p + 1);
+      if (y > 0 && !visited[p - sz]) queue.push(p - sz);
+      if (y < sz - 1 && !visited[p + sz]) queue.push(p + sz);
+    }
+    // Remove bright anti-aliased fringe adjacent to transparent pixels
+    for (let y = 1; y < sz - 1; y++) {
+      for (let x = 1; x < sz - 1; x++) {
+        const p = y * sz + x;
+        const idx = p * 4;
+        if (d[idx + 3] === 0) continue;
+        const hasZeroNeighbor =
+          d[(p - 1) * 4 + 3] === 0 ||
+          d[(p + 1) * 4 + 3] === 0 ||
+          d[(p - sz) * 4 + 3] === 0 ||
+          d[(p + sz) * 4 + 3] === 0;
+        if (hasZeroNeighbor) {
+          const lum = (d[idx] + d[idx + 1] + d[idx + 2]) / 3;
+          if (lum > 175) d[idx + 3] = Math.max(0, Math.round((235 - lum) * 3));
+        }
+      }
+    }
+    cx.putImageData(imgData, 0, 0);
+    return c;
+  };
+
+  for (const k of ["chestT1", "chestT2", "chestT3", "chestT4", "chestT5", "chestOpen"]) {
+    if (mapImages[k]) mapImages[k] = keyOutWhiteBg(mapImages[k]);
   }
 
   document.getElementById("loading-overlay").classList.add("hidden");
@@ -306,7 +366,7 @@ class SpriteAnimator {
 
     ctx.fillStyle = "rgba(0, 0, 0, 0.48)";
     ctx.beginPath();
-    ctx.ellipse(0, h * 0.21, w * 0.145, h * 0.042, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, h * 0.21, w * 0.22, h * 0.063, 0, 0, Math.PI * 2);
     ctx.fill();
 
     if (flash) {
@@ -365,14 +425,16 @@ function initGame(selectedChar = "Valkyrie_1") {
   spawnTimer = 2.0;
   gameEnded = false;
 
-  // Chests placed across distinct rooms
-  const chestTiles = [
-    [5, 12], [34, 12], [34, 17],
-    [5, 4], [19, 25], [34, 25],
+  // Tiered Chests placed across the dungeon (1: Gỗ, 2: Sắt, 3: Vàng, 4: Kim Cương, 5: Đỏ Rực Siêu Hiếm)
+  const chestSpecs = [
+    [16, 12, 1], [23, 12, 2],
+    [5, 12, 3], [19, 25, 3],
+    [34, 12, 4], [5, 4, 4],
+    [34, 17, 5], [34, 25, 5],
   ];
-  chests = chestTiles.map(([c, r], i) => {
+  chests = chestSpecs.map(([c, r, tier], i) => {
     const p = tileCenter(c, r);
-    return { x: p.x, y: p.y, opened: false, isMimic: i === 2 && Math.random() < 0.3 };
+    return { x: p.x, y: p.y, tier, opened: false, isMimic: tier === 2 && i === 1 && Math.random() < 0.2 };
   });
 
   // Floor Spike Traps in corridors & crypt
@@ -792,6 +854,14 @@ function interact() {
     return;
   }
 
+  const CHEST_META = {
+    1: { name: "Rương Gỗ", minGold: 45, maxGold: 70, heal: 15, color: "#d6a87c" },
+    2: { name: "Rương Sắt", minGold: 90, maxGold: 130, heal: 25, color: "#cbd5e1" },
+    3: { name: "Rương Vàng", minGold: 170, maxGold: 230, heal: 35, color: "#facc15" },
+    4: { name: "Rương Kim Cương", minGold: 320, maxGold: 420, heal: 50, color: "#38bdf8" },
+    5: { name: "Rương Đỏ Rực", minGold: 650, maxGold: 800, heal: 999, color: "#ef4444" },
+  };
+
   for (const c of chests) {
     if (!c.opened && Math.hypot(player.x - c.x, player.y - c.y) < 85) {
       c.opened = true;
@@ -800,11 +870,15 @@ function interact() {
         spawnEnemy("Goblin", c.x, c.y);
         damagePlayer(20);
       } else {
-        const reward = 50 + Math.floor(Math.random() * 50);
+        const meta = CHEST_META[c.tier || 1];
+        const reward = meta.minGold + Math.floor(Math.random() * (meta.maxGold - meta.minGold + 1));
         gold += reward;
         chestsOpened++;
-        player.hp = Math.min(player.maxHp, player.hp + 25);
-        addFloatingText(c.x, c.y - 24, `+${reward} Vàng & +25 HP`, "#fbbf24");
+        player.hp = Math.min(player.maxHp, player.hp + meta.heal);
+        const healText = meta.heal >= 999 ? "FULL HP!" : `+${meta.heal} HP`;
+        addFloatingText(c.x, c.y - 30, `+${reward} Vàng & ${healText}`, meta.color, c.tier >= 4 ? 1.3 : 1.1);
+        spawnHitSparks(c.x, c.y - 10, meta.color, 6 + c.tier * 3);
+        if (c.tier === 5) showBanner("🔥 ĐÃ MỞ RƯƠNG ĐỎ RỰC SIÊU HIẾM!", 2200);
         updateHud();
       }
       return;
@@ -1259,105 +1333,81 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
   ctx.fillText(pLabel, 0, -68);
   ctx.restore();
 
-  // Treasure Chests (Crisp 2D Chibi Vector Art — zero white halo, top-down aligned!)
+  // 5-Tier Chibi Treasure Chests with Rarity Auras & Surrounding Effects
+  const TIER_VISUAL = {
+    1: { imgKey: "chestT1", label: "Rương Gỗ [F]", color: "#d6a87c", glow: null, size: 70 },
+    2: { imgKey: "chestT2", label: "Rương Sắt [F]", color: "#cbd5e1", glow: "rgba(148, 163, 184, 0.28)", size: 74 },
+    3: { imgKey: "chestT3", label: "Rương Vàng [F]", color: "#facc15", glow: "rgba(250, 204, 21, 0.36)", size: 78 },
+    4: { imgKey: "chestT4", label: "Rương Kim Cương [F]", color: "#38bdf8", glow: "rgba(56, 189, 248, 0.44)", size: 82 },
+    5: { imgKey: "chestT5", label: "Rương Đỏ Rực [F]", color: "#f87171", glow: "rgba(239, 68, 68, 0.56)", size: 88 },
+  };
+
   for (const c of chests) {
+    const tier = c.tier || 1;
+    const tv = TIER_VISUAL[tier];
     ctx.save();
     ctx.translate(c.x, c.y);
 
-    // Soft drop shadow
-    ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+    // Ground shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.48)";
     ctx.beginPath();
-    ctx.ellipse(0, 18, 28, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 22, 30, 11, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = "#090c12";
-
     if (!c.opened) {
-      // Subtle golden aura pulse for unopened chest
-      const pulse = 0.22 + Math.sin(globalTime * 4) * 0.08;
-      ctx.fillStyle = `rgba(251, 191, 36, ${pulse})`;
-      ctx.beginPath();
-      ctx.ellipse(0, 4, 34, 24, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Main chest body (warm wood)
-      ctx.fillStyle = "#8b4513";
-      ctx.beginPath();
-      ctx.roundRect(-24, -14, 48, 32, 6);
-      ctx.fill();
-      ctx.stroke();
-
-      // Rounded top lid
-      ctx.fillStyle = "#a85a24";
-      ctx.beginPath();
-      ctx.roundRect(-25, -20, 50, 18, [10, 10, 4, 4]);
-      ctx.fill();
-      ctx.stroke();
-
-      // Iron / Gold vertical straps
-      ctx.fillStyle = "#d97706";
-      ctx.fillRect(-16, -20, 6, 38);
-      ctx.strokeRect(-16, -20, 6, 38);
-      ctx.fillRect(10, -20, 6, 38);
-      ctx.strokeRect(10, -20, 6, 38);
-
-      // Center golden lock plate
-      ctx.fillStyle = "#facc15";
-      ctx.beginPath();
-      ctx.roundRect(-6, -7, 12, 14, 3);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#090c12";
-      ctx.beginPath();
-      ctx.arc(0, -1, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Label
-      ctx.fillStyle = "#fde68a";
-      ctx.font = "bold 12px sans-serif";
-      ctx.textAlign = "center";
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = "#090c12";
-      ctx.strokeText("Rương [F]", 0, -28);
-      ctx.fillText("Rương [F]", 0, -28);
-    } else {
-      // Opened lid tilted back
-      ctx.fillStyle = "#6e360f";
-      ctx.beginPath();
-      ctx.roundRect(-24, -28, 48, 16, [8, 8, 2, 2]);
-      ctx.fill();
-      ctx.stroke();
-
-      // Chest interior filled with gleaming gold coins
-      ctx.fillStyle = "#3f1f09";
-      ctx.beginPath();
-      ctx.roundRect(-22, -14, 44, 16, 4);
-      ctx.fill();
-      ctx.stroke();
-
-      const coinOffsets = [[-12, -6], [-4, -8], [5, -6], [13, -7], [-8, -3], [1, -4], [9, -3]];
-      for (const [cx, cy] of coinOffsets) {
-        ctx.fillStyle = "#facc15";
+      // Tier-based surrounding aura & animated effects
+      if (tv.glow) {
+        const pulse = 1 + Math.sin(globalTime * (3 + tier)) * 0.09;
+        const auraR = (38 + tier * 7) * pulse;
+        const ag = ctx.createRadialGradient(0, 0, 6, 0, 0, auraR);
+        ag.addColorStop(0, tv.glow);
+        ag.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = ag;
         ctx.beginPath();
-        ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+        ctx.arc(0, 0, auraR, 0, Math.PI * 2);
         ctx.fill();
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
       }
-      ctx.lineWidth = 3;
 
-      // Front wooden box
-      ctx.fillStyle = "#8b4513";
-      ctx.beginPath();
-      ctx.roundRect(-24, -2, 48, 20, 4);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#d97706";
-      ctx.fillRect(-16, -2, 6, 20);
-      ctx.strokeRect(-16, -2, 6, 20);
-      ctx.fillRect(10, -2, 6, 20);
-      ctx.strokeRect(10, -2, 6, 20);
+      // Tier 4 & 5 rotating magic rarity ring
+      if (tier >= 4) {
+        ctx.save();
+        ctx.rotate(globalTime * (tier === 5 ? 1.4 : 0.9));
+        ctx.strokeStyle = tier === 5 ? "rgba(248, 113, 113, 0.8)" : "rgba(56, 189, 248, 0.75)";
+        ctx.lineWidth = tier === 5 ? 3 : 2;
+        ctx.setLineDash(tier === 5 ? [10, 6] : [7, 7]);
+        ctx.beginPath();
+        ctx.arc(0, 2, 36 + tier * 3, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Orbiting sparkles / rising flames for Tier 2..5
+      const sparkCount = tier >= 3 ? tier + 1 : tier === 2 ? 2 : 0;
+      for (let i = 0; i < sparkCount; i++) {
+        const ang = globalTime * (1.2 + tier * 0.3) + (i * Math.PI * 2) / sparkCount;
+        const ox = Math.cos(ang) * (30 + tier * 3);
+        const oy = Math.sin(ang) * (18 + tier * 2) - (tier === 5 ? ((globalTime * 22 + i * 10) % 24) : 0);
+        ctx.fillStyle = tier === 5 ? (i % 2 === 0 ? "#fde047" : "#ef4444") : tv.color;
+        ctx.beginPath();
+        ctx.arc(ox, oy, tier >= 4 ? 3.2 : 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const chestImg = mapImages[tv.imgKey];
+      if (chestImg) {
+        ctx.drawImage(chestImg, -tv.size / 2, -tv.size / 2, tv.size, tv.size);
+      }
+
+      // Rarity label
+      ctx.fillStyle = tv.color;
+      ctx.font = tier >= 4 ? "bold 13px sans-serif" : "bold 12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = "#090c12";
+      ctx.strokeText(tv.label, 0, -tv.size * 0.52);
+      ctx.fillText(tv.label, 0, -tv.size * 0.52);
+    } else if (mapImages.chestOpen) {
+      ctx.drawImage(mapImages.chestOpen, -34, -34, 68, 68);
     }
     ctx.restore();
   }
@@ -1385,59 +1435,48 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
     ctx.restore();
   }
 
-  // Ornate Iron Fire Braziers with Glowing Coals + Multi-Tongue Cel Fire
+  // Crossed-Log Campfires (inspired by reference campfire) + Multi-Tongue Cel Fire
   for (const b of braziers) {
     ctx.save();
     ctx.translate(b.x, b.y);
 
-    // Ground shadow
-    ctx.fillStyle = "rgba(0, 0, 0, 0.48)";
+    // Ash & shadow base
+    ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
     ctx.beginPath();
-    ctx.ellipse(0, 16, 26, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 12, 28, 11, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 4 Iron legs
-    ctx.fillStyle = "#1e293b";
-    ctx.strokeStyle = "#090c12";
-    ctx.lineWidth = 2.5;
-    for (const lx of [-17, 13]) {
+    // Crossed wooden logs with wood-grain rings
+    const drawLog = (angle) => {
+      ctx.save();
+      ctx.rotate(angle);
+      ctx.fillStyle = "#7c3f1d";
+      ctx.strokeStyle = "#090c12";
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.roundRect(lx, 5, 5, 11, 2);
+      ctx.roundRect(-22, -5, 44, 10, 4);
       ctx.fill();
       ctx.stroke();
-    }
-
-    // Heavy iron bowl
-    ctx.fillStyle = "#334155";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.ellipse(0, 3, 24, 14, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Metallic rim highlight
-    ctx.strokeStyle = "#64748b";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(0, 1, 20, 10, 0, Math.PI * 0.1, Math.PI * 0.9);
-    ctx.stroke();
-
-    // Glowing red-hot charcoal bed
-    ctx.fillStyle = "#7f1d1d";
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 17, 8.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    const coals = [[-8, 0], [0, 2], [8, -1], [-4, -3], [5, 2]];
-    for (const [cx, cy] of coals) {
-      ctx.fillStyle = "#f97316";
+      // Cut log end ring
+      ctx.fillStyle = "#d6a87c";
       ctx.beginPath();
-      ctx.arc(cx, cy, 3.2, 0, Math.PI * 2);
+      ctx.ellipse(20, 0, 4, 5, 0, 0, Math.PI * 2);
       ctx.fill();
-    }
+      ctx.stroke();
+      ctx.restore();
+    };
+    drawLog(0.45);
+    drawLog(-0.45);
+    drawLog(0.05);
+
+    // Glowing embers bed at center
+    ctx.fillStyle = "#dc2626";
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 12, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
 
-    drawCelFlame(ctx, b.x, b.y - 1, 1.15, b.x * 0.1 + b.y, globalTime);
+    drawCelFlame(ctx, b.x, b.y - 2, 1.18, b.x * 0.1 + b.y, globalTime);
   }
 
   // Continuous Autotiled Dungeon Walls (Thick vertical/horizontal stone parapets + seamless corners)
@@ -1544,7 +1583,7 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
       if (seFloor && !sFloor && !eFloor) ctx.fillRect(wx + TILE - 4, wy + TILE - 4, 4, 4);
     }
 
-    // Wall torches mounted on this row's south-facing brick facade
+    // Carved Bronze-Cup Wooden Wall Torches (inspired by reference torch)
     for (let c = startC; c <= endC; c++) {
       if (isWall(r, c) && !isWall(r + 1, c) && c % 3 === 1) {
         const tx = c * TILE + TILE / 2;
@@ -1552,31 +1591,36 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
 
         ctx.save();
         ctx.translate(tx, ty);
-        ctx.fillStyle = "#334155";
+        // Tapered wooden handle
+        ctx.fillStyle = "#7c4a26";
         ctx.strokeStyle = "#090c12";
         ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.roundRect(-7, -8, 14, 18, 4);
+        ctx.moveTo(-4, -4);
+        ctx.lineTo(4, -4);
+        ctx.lineTo(2.5, 19);
+        ctx.lineTo(-2.5, 19);
+        ctx.closePath();
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = "#78350f";
+        // Carved golden-bronze cup
+        ctx.fillStyle = "#d97706";
         ctx.beginPath();
-        ctx.roundRect(-3.5, -6, 7, 22, 2);
+        ctx.moveTo(-8, -11);
+        ctx.lineTo(8, -11);
+        ctx.lineTo(5, -3);
+        ctx.lineTo(-5, -3);
+        ctx.closePath();
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = "#475569";
-        ctx.fillRect(-5.5, -9, 11, 5);
-        ctx.strokeRect(-5.5, -9, 11, 5);
-
-        ctx.fillStyle = "#9a3412";
-        ctx.beginPath();
-        ctx.ellipse(0, -10, 5.5, 4, 0, 0, Math.PI * 2);
-        ctx.fill();
+        // Cup rim highlight
+        ctx.fillStyle = "#fbbf24";
+        ctx.fillRect(-7, -11, 14, 2.5);
         ctx.restore();
 
-        drawCelFlame(ctx, tx, ty - 10, 0.72, c * 1.9 + r, globalTime);
+        drawCelFlame(ctx, tx, ty - 11, 0.78, c * 1.9 + r, globalTime);
       }
     }
   };
