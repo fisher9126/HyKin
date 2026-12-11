@@ -10,6 +10,7 @@ const MAP_COLS = 40;
 const MAP_ROWS = 30;
 const WORLD_W = MAP_COLS * TILE; // 3840
 const WORLD_H = MAP_ROWS * TILE; // 2880
+const CAMERA_ZOOM = 0.8;
 
 const USED_ANIMS = [
   "Idle",
@@ -1190,8 +1191,8 @@ function update(dt) {
     player.stamina = Math.min(player.maxStamina, player.stamina + 22 * dt);
   }
 
-  mouse.worldX = mouse.x + camera.x;
-  mouse.worldY = mouse.y + camera.y;
+  mouse.worldX = mouse.x / CAMERA_ZOOM + camera.x;
+  mouse.worldY = mouse.y / CAMERA_ZOOM + camera.y;
   player.aimAngle = Math.atan2(mouse.worldY - player.y, mouse.worldX - player.x);
   if (!gameEnded) {
     player.facingRight = Math.cos(player.aimAngle) >= 0;
@@ -1236,8 +1237,10 @@ function update(dt) {
   }
   player.animator.update(dt);
 
-  camera.x = Math.max(0, Math.min(WORLD_W - canvas.width, player.x - canvas.width / 2));
-  camera.y = Math.max(0, Math.min(WORLD_H - canvas.height, player.y - canvas.height / 2));
+  const viewW = canvas.width / CAMERA_ZOOM;
+  const viewH = canvas.height / CAMERA_ZOOM;
+  camera.x = Math.max(0, Math.min(WORLD_W - viewW, player.x - viewW / 2));
+  camera.y = Math.max(0, Math.min(WORLD_H - viewH, player.y - viewH / 2));
 
   // Spawn reinforcements in random rooms
   spawnTimer -= dt;
@@ -1474,19 +1477,20 @@ function drawCelFlame(ctx, x, y, scale, seed, time) {
   ctx.restore();
 }
 
-function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = canvas.height, isExport = false) {
+function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width / CAMERA_ZOOM, viewH = canvas.height / CAMERA_ZOOM, isExport = false) {
   if (!isExport) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
     ctx.filter = "none";
-    ctx.clearRect(0, 0, viewW, viewH);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#0b0d12";
-    ctx.fillRect(0, 0, viewW, viewH);
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
 
   ctx.save();
   try {
+  if (!isExport) ctx.scale(CAMERA_ZOOM, CAMERA_ZOOM);
   const sx = !isExport && shakeTimer > 0 ? (Math.random() - 0.5) * 2 * shakeMag : 0;
   const sy = !isExport && shakeTimer > 0 ? (Math.random() - 0.5) * 2 * shakeMag : 0;
   ctx.translate(-viewX + sx, -viewY + sy);
@@ -2119,31 +2123,34 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
 
   // Smooth Tactical Fog of War + Persistent Soft Light Pools for Lit Torches & Campfires
   if (!isExport && fogEnabled && player) {
-    if (lightCanvas.width !== viewW || lightCanvas.height !== viewH) {
-      lightCanvas.width = viewW;
-      lightCanvas.height = viewH;
+    const sw = canvas.width;
+    const sh = canvas.height;
+    if (lightCanvas.width !== sw || lightCanvas.height !== sh) {
+      lightCanvas.width = sw;
+      lightCanvas.height = sh;
     }
 
     lCtx.globalCompositeOperation = "source-over";
-    lCtx.clearRect(0, 0, viewW, viewH);
+    lCtx.clearRect(0, 0, sw, sh);
     lCtx.fillStyle = "rgba(6, 8, 12, 0.88)";
-    lCtx.fillRect(0, 0, viewW, viewH);
+    lCtx.fillRect(0, 0, sw, sh);
 
     lCtx.globalCompositeOperation = "destination-out";
     const carveSoftCircle = (lx, ly, radius) => {
-      const cx = lx - viewX;
-      const cy = ly - viewY;
-      if (cx + radius < 0 || cx - radius > viewW || cy + radius < 0 || cy - radius > viewH) return;
-      const g = lCtx.createRadialGradient(cx, cy, radius * 0.35, cx, cy, radius);
+      const cx = (lx - viewX) * CAMERA_ZOOM;
+      const cy = (ly - viewY) * CAMERA_ZOOM;
+      const sr = radius * CAMERA_ZOOM;
+      if (cx + sr < 0 || cx - sr > sw || cy + sr < 0 || cy - sr > sh) return;
+      const g = lCtx.createRadialGradient(cx, cy, sr * 0.35, cx, cy, sr);
       g.addColorStop(0, "rgba(0, 0, 0, 1)");
       g.addColorStop(1, "rgba(0, 0, 0, 0)");
       lCtx.fillStyle = g;
       lCtx.beginPath();
-      lCtx.arc(cx, cy, radius, 0, Math.PI * 2);
+      lCtx.arc(cx, cy, sr, 0, Math.PI * 2);
       lCtx.fill();
     };
 
-    const playerRadius = player.charName.startsWith("Forest_Ranger") ? 480 : 390;
+    const playerRadius = player.charName.startsWith("Forest_Ranger") ? 500 : 410;
     carveSoftCircle(player.x, player.y, playerRadius);
 
     for (const t of torches) {
@@ -2155,11 +2162,11 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
     // If all torches in a room are lit, illuminate the entire room with a smooth circular falloff into corridors
     for (const rm of rooms) {
       if (!rm.lit) continue;
-      const rcx = ((rm.c1 + rm.c2 + 1) * 0.5) * TILE - viewX;
-      const rcy = ((rm.r1 + rm.r2 + 1) * 0.5) * TILE - viewY;
+      const rcx = (((rm.c1 + rm.c2 + 1) * 0.5) * TILE - viewX) * CAMERA_ZOOM;
+      const rcy = (((rm.r1 + rm.r2 + 1) * 0.5) * TILE - viewY) * CAMERA_ZOOM;
       const rw = (rm.c2 - rm.c1 + 1) * TILE;
       const rh = (rm.r2 - rm.r1 + 1) * TILE;
-      const maxR = Math.hypot(rw, rh) * 0.65;
+      const maxR = Math.hypot(rw, rh) * 0.65 * CAMERA_ZOOM;
       const rg = lCtx.createRadialGradient(rcx, rcy, maxR * 0.48, rcx, rcy, maxR);
       rg.addColorStop(0, "rgba(0, 0, 0, 1)");
       rg.addColorStop(1, "rgba(0, 0, 0, 0)");
