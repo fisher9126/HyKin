@@ -50,9 +50,11 @@ const keys = {};
 const mouse = { x: 0, y: 0, worldX: 0, worldY: 0, down: false };
 
 // Map & Game state
-let mapGrid = []; // 1 = wall, 0 = floor
+let currentMapId = 1;
+let mapGrid = []; // 1 = wall, 0 = floor, 2 = water, 3 = bridge, 4 = lava
 let exploredGrid = [];
 let rooms = [];
+let mossPatches = [];
 let player, enemies, projectiles, chests, traps, braziers, torches, props, floatingTexts, effects, particles, portal;
 let kills = 0;
 let gold = 0;
@@ -74,20 +76,86 @@ function resizeCanvas() {
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();
 
-function buildDungeonLayout() {
+function buildDungeonLayout(mapId = currentMapId) {
   mapGrid = Array.from({ length: MAP_ROWS }, () => Array(MAP_COLS).fill(1));
   exploredGrid = Array.from({ length: MAP_ROWS }, () => Array(MAP_COLS).fill(false));
+  mossPatches = [];
 
-  const carveRect = (c1, r1, c2, r2) => {
+  const setRect = (c1, r1, c2, r2, val) => {
     for (let r = r1; r <= r2; r++) {
       for (let c = c1; c <= c2; c++) {
         if (r > 0 && r < MAP_ROWS - 1 && c > 0 && c < MAP_COLS - 1) {
-          mapGrid[r][c] = 0;
+          mapGrid[r][c] = val;
         }
       }
     }
   };
+  const carveRect = (c1, r1, c2, r2) => setRect(c1, r1, c2, r2, 0);
+  const addBlock = (c1, r1, c2, r2) => setRect(c1, r1, c2, r2, 1);
 
+  if (mapId === 2) {
+    // MAP 2: Phế Tích Ngập Nước & Lò Dung Nham (CraftPix-inspired water moats, bridges, lava & moss)
+    rooms = [
+      { name: "Sảnh Cầu Trung Tâm", c1: 14, r1: 11, c2: 25, r2: 18 },
+      { name: "Phế Tích Ngập Nước (Tây)", c1: 3, r1: 9, c2: 11, r2: 20 },
+      { name: "Lò Dung Nham (Đông)", c1: 28, r1: 9, c2: 36, r2: 20 },
+      { name: "Thánh Điện Cổng Thoát (Bắc)", c1: 13, r1: 2, c2: 26, r2: 7 },
+      { name: "Hầm Mộ Độc (Nam)", c1: 14, r1: 22, c2: 25, r2: 27 },
+      { name: "Thủy Lao Tây Bắc", c1: 3, r1: 2, c2: 10, r2: 7 },
+      { name: "Huyết Đàn Đông Nam", c1: 29, r1: 22, c2: 36, r2: 27 },
+    ];
+    for (const rm of rooms) carveRect(rm.c1, rm.r1, rm.c2, rm.r2);
+
+    // Wide connecting corridors
+    carveRect(11, 14, 14, 15);
+    carveRect(25, 14, 28, 15);
+    carveRect(19, 7, 20, 11);
+    carveRect(19, 18, 20, 22);
+    carveRect(6, 7, 7, 9);
+    carveRect(10, 4, 13, 5);
+    carveRect(32, 20, 33, 22);
+    carveRect(25, 24, 29, 25);
+
+    // Underground Water Moats (2) & Wooden Bridges (3) in Center Hall & West Sunken Wing
+    setRect(15, 11, 16, 18, 2);
+    setRect(23, 11, 24, 18, 2);
+    setRect(15, 14, 16, 15, 3); // West bridge
+    setRect(23, 14, 24, 15, 3); // East bridge
+
+    // West Sunken Ruin water channels + bridge
+    setRect(5, 12, 9, 13, 2);
+    setRect(5, 16, 9, 17, 2);
+    setRect(7, 12, 7, 17, 3); // Bridge across both canals!
+
+    // Twin Water Fountains in North Sanctum
+    setRect(15, 4, 16, 5, 2);
+    setRect(23, 4, 24, 5, 2);
+
+    // Magma / Lava Pools (4) & Stone Bridges (3) in East Magma Forge & SE Altar
+    setRect(30, 12, 34, 13, 4);
+    setRect(30, 16, 34, 17, 4);
+    setRect(32, 12, 32, 17, 3); // Bridge over lava!
+    setRect(31, 24, 34, 25, 4); // SE lava pit
+
+    // Tactical stone pillars
+    addBlock(17, 24, 18, 24);
+    addBlock(21, 24, 22, 24);
+    addBlock(6, 4, 7, 4);
+
+    // Decorative mossy stone patches on floor
+    const mossCoords = [
+      [18, 12], [21, 17], [4, 10], [10, 18], [14, 6], [25, 3],
+      [15, 23], [24, 26], [4, 6], [9, 3], [29, 10], [35, 19],
+    ];
+    mossPatches = mossCoords.map(([c, r]) => ({
+      x: c * TILE + 20 + (c % 3) * 14,
+      y: r * TILE + 20 + (r % 2) * 18,
+      r: 22 + (c % 4) * 6,
+    }));
+    return;
+  }
+
+  // MAP 1: Hầm Ngục Đá Cổ (Original 7-room layout)
   rooms = [
     { name: "Sảnh Trung Tâm", c1: 15, r1: 11, c2: 24, r2: 18 },
     { name: "Kho Vũ Khí (Tây)", c1: 3, r1: 10, c2: 11, r2: 19 },
@@ -98,45 +166,29 @@ function buildDungeonLayout() {
     { name: "Lò Luyện Đông Nam", c1: 29, r1: 22, c2: 36, r2: 27 },
   ];
 
-  // Carve rooms
   for (const rm of rooms) {
     carveRect(rm.c1, rm.r1, rm.c2, rm.r2);
   }
 
-  // Carve wide 2-3 tile corridors connecting rooms
-  carveRect(11, 14, 15, 15); // Center <-> West
-  carveRect(24, 14, 28, 15); // Center <-> East
-  carveRect(19, 7, 20, 11);  // Center <-> North
-  carveRect(19, 18, 20, 22); // Center <-> South
-  carveRect(6, 7, 7, 10);    // West <-> NW
-  carveRect(10, 4, 14, 5);   // NW <-> North
-  carveRect(32, 19, 33, 22); // East <-> SE
-  carveRect(25, 24, 29, 25); // South <-> SE
+  carveRect(11, 14, 15, 15);
+  carveRect(24, 14, 28, 15);
+  carveRect(19, 7, 20, 11);
+  carveRect(19, 18, 20, 22);
+  carveRect(6, 7, 7, 10);
+  carveRect(10, 4, 14, 5);
+  carveRect(32, 19, 33, 22);
+  carveRect(25, 24, 29, 25);
 
-  // Big & Long Tactical Stone Obstacles (2x2 massive pillars + 2x1 / 3x1 long barrier walls)
-  const addBlock = (c1, r1, c2, r2) => {
-    for (let r = r1; r <= r2; r++) {
-      for (let c = c1; c <= c2; c++) {
-        mapGrid[r][c] = 1;
-      }
-    }
-  };
-  // Center Hall: 2 massive 2x2 stone pillars
   addBlock(16, 12, 17, 13);
   addBlock(22, 16, 23, 17);
-  // West Armory: 2 long 3x1 horizontal barrier walls
   addBlock(6, 13, 8, 13);
   addBlock(6, 16, 8, 16);
-  // East Treasury: 2 long 3x1 horizontal barrier walls
   addBlock(31, 13, 33, 13);
   addBlock(31, 16, 33, 16);
-  // North Extraction Sanctum: 2 long 2x1 stone walls flanking the portal
   addBlock(16, 4, 17, 4);
   addBlock(22, 4, 23, 4);
-  // South Crypt: 2 long 3x1 stone walls
   addBlock(16, 24, 18, 24);
   addBlock(21, 24, 23, 24);
-  // NW & SE Chambers: 2x2 / 2x1 chunky pillars
   addBlock(6, 4, 7, 5);
   addBlock(32, 24, 33, 25);
 }
@@ -518,12 +570,19 @@ function initGame(selectedChar = "Valkyrie_1") {
   gameEnded = false;
 
   // Tiered Chests placed across the dungeon (1: Gỗ, 2: Sắt, 3: Vàng, 4: Kim Cương, 5: Đỏ Rực Siêu Hiếm)
-  const chestSpecs = [
-    [15, 17, 1], [23, 12, 2],
-    [5, 12, 3], [19, 25, 3],
-    [34, 12, 4], [4, 4, 4],
-    [34, 17, 5], [35, 25, 5],
-  ];
+  const chestSpecs = currentMapId === 2
+    ? [
+        [18, 12, 1], [21, 17, 2],
+        [4, 14, 3], [19, 25, 3],
+        [35, 14, 4], [4, 4, 4],
+        [29, 10, 5], [35, 26, 5],
+      ]
+    : [
+        [15, 17, 1], [23, 12, 2],
+        [5, 12, 3], [19, 25, 3],
+        [34, 12, 4], [4, 4, 4],
+        [34, 17, 5], [35, 25, 5],
+      ];
   chests = chestSpecs.map(([c, r, tier], i) => {
     const p = tileCenter(c, r);
     return { x: p.x, y: p.y, tier, opened: false, isMimic: tier === 2 && i === 1 && Math.random() < 0.2 };
@@ -552,22 +611,32 @@ function initGame(selectedChar = "Valkyrie_1") {
   braziers = brazierTiles.map(([c, r]) => tileCenter(c, r));
 
   // Symmetrical Per-Room Wall Torches (all start unlit; press [F] near a torch to light it!)
-  const roomTorchSpecs = [
-    // 0: Sảnh Trung Tâm
-    [16, 10, 0], [23, 10, 0], [17, 13, 0], [22, 17, 0],
-    // 1: Kho Vũ Khí (Tây)
-    [4, 9, 1], [10, 9, 1], [7, 13, 1], [7, 16, 1],
-    // 2: Kho Báu (Đông)
-    [29, 9, 2], [35, 9, 2], [32, 13, 2], [32, 16, 2],
-    // 3: Điện Cổng Thoát (Bắc)
-    [15, 1, 3], [19, 1, 3], [24, 1, 3],
-    // 4: Hầm Mộ Cổ (Nam)
-    [15, 21, 4], [24, 21, 4], [17, 24, 4], [22, 24, 4],
-    // 5: Mật Thất Tây Bắc
-    [4, 1, 5], [9, 1, 5], [6, 5, 5],
-    // 6: Lò Luyện Đông Nam
-    [30, 21, 6], [35, 21, 6], [33, 25, 6],
-  ];
+  const roomTorchSpecs = currentMapId === 2
+    ? [
+        [18, 10, 0], [21, 10, 0],
+        [4, 8, 1], [10, 8, 1],
+        [29, 8, 2], [35, 8, 2],
+        [15, 1, 3], [19, 1, 3], [24, 1, 3],
+        [15, 21, 4], [24, 21, 4], [17, 24, 4], [22, 24, 4],
+        [4, 1, 5], [9, 1, 5], [6, 4, 5],
+        [30, 21, 6], [35, 21, 6],
+      ]
+    : [
+        // 0: Sảnh Trung Tâm
+        [16, 10, 0], [23, 10, 0], [17, 13, 0], [22, 17, 0],
+        // 1: Kho Vũ Khí (Tây)
+        [4, 9, 1], [10, 9, 1], [7, 13, 1], [7, 16, 1],
+        // 2: Kho Báu (Đông)
+        [29, 9, 2], [35, 9, 2], [32, 13, 2], [32, 16, 2],
+        // 3: Điện Cổng Thoát (Bắc)
+        [15, 1, 3], [19, 1, 3], [24, 1, 3],
+        // 4: Hầm Mộ Cổ (Nam)
+        [15, 21, 4], [24, 21, 4], [17, 24, 4], [22, 24, 4],
+        // 5: Mật Thất Tây Bắc
+        [4, 1, 5], [9, 1, 5], [6, 5, 5],
+        // 6: Lò Luyện Đông Nam
+        [30, 21, 6], [35, 21, 6], [33, 25, 6],
+      ];
   torches = roomTorchSpecs.map(([c, r, roomIdx]) => ({
     r,
     c,
@@ -712,7 +781,8 @@ function resolveCircleWorld(ent) {
 
   for (let r = minR; r <= maxR; r++) {
     for (let c = minC; c <= maxC; c++) {
-      if (mapGrid[r][c] !== 1) continue;
+      const tile = mapGrid[r][c];
+      if (tile !== 1 && tile !== 2 && tile !== 4) continue;
       const rx = c * TILE;
       const ry = r * TILE;
       const cx = Math.max(rx, Math.min(ent.x, rx + TILE));
@@ -1246,7 +1316,12 @@ function drawMinimap() {
   for (let r = 0; r < MAP_ROWS; r++) {
     for (let c = 0; c < MAP_COLS; c++) {
       if (fogEnabled && !exploredGrid[r][c]) continue;
-      mCtx.fillStyle = mapGrid[r][c] === 1 ? "#334155" : "#1e293b";
+      const t = mapGrid[r][c];
+      mCtx.fillStyle =
+        t === 1 ? "#334155" :
+        t === 2 ? "#0284c7" :
+        t === 3 ? "#a16207" :
+        t === 4 ? "#ea580c" : "#1e293b";
       mCtx.fillRect(c * cellW, r * cellH, cellW + 0.5, cellH + 0.5);
     }
   }
@@ -1393,9 +1468,31 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
     ctx.fillRect(viewX, viewY, viewW, viewH);
   }
 
-  // Subtle decorative stone sanctum circle in Center Hall & North Portal Sanctum
+  // Subtle decorative stone sanctum circle & Map 2 Carpet / Moss / Water / Lava / Bridges
   const centerHall = tileCenter(19, 14);
   ctx.save();
+  if (currentMapId === 2) {
+    // Royal crimson-gold rug in Central Bridge Hall
+    ctx.fillStyle = "rgba(153, 27, 27, 0.45)";
+    ctx.strokeStyle = "rgba(250, 204, 21, 0.55)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(17.2 * TILE, 12.2 * TILE, 5.6 * TILE, 5.6 * TILE, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    // Mossy stone patches
+    for (const m of mossPatches) {
+      ctx.fillStyle = "rgba(34, 139, 34, 0.28)";
+      ctx.beginPath();
+      ctx.ellipse(m.x, m.y, m.r, m.r * 0.7, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(74, 222, 128, 0.16)";
+      ctx.beginPath();
+      ctx.ellipse(m.x - 4, m.y - 3, m.r * 0.55, m.r * 0.38, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
   ctx.lineWidth = 4;
   ctx.beginPath();
@@ -1405,6 +1502,72 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
   ctx.arc(centerHall.x, centerHall.y, 110, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
+
+  // Animated Water Moats (2), Lava Pools (4), and Wooden Bridges (3)
+  for (let r = startR; r <= endR; r++) {
+    for (let c = startC; c <= endC; c++) {
+      const t = mapGrid[r][c];
+      if (t !== 2 && t !== 3 && t !== 4) continue;
+      const wx = c * TILE;
+      const wy = r * TILE;
+
+      const isEastLavaBridge = (t === 3 && currentMapId === 2 && c >= 28);
+      if (t === 2 || (t === 3 && !isEastLavaBridge)) {
+        // Deep underground water
+        ctx.fillStyle = "#0c4a6e";
+        ctx.fillRect(wx, wy, TILE + 1, TILE + 1);
+        ctx.fillStyle = "rgba(56, 189, 248, 0.22)";
+        const wave = Math.sin(globalTime * 2.5 + c + r * 0.7) * 6;
+        ctx.beginPath();
+        ctx.ellipse(wx + 48 + wave, wy + 34, 24, 6, 0, 0, Math.PI * 2);
+        ctx.ellipse(wx + 48 - wave, wy + 68, 18, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Stone shore rim on edges touching floor
+        ctx.fillStyle = "#090c12";
+        if (mapGrid[r - 1]?.[c] === 0) ctx.fillRect(wx, wy, TILE + 1, 5);
+        if (mapGrid[r + 1]?.[c] === 0) ctx.fillRect(wx, wy + TILE - 5, TILE + 1, 5);
+        if (mapGrid[r]?.[c - 1] === 0) ctx.fillRect(wx, wy, 5, TILE + 1);
+        if (mapGrid[r]?.[c + 1] === 0) ctx.fillRect(wx + TILE - 5, wy, 5, TILE + 1);
+      } else if (t === 4 || isEastLavaBridge) {
+        // Glowing bubbling lava
+        ctx.fillStyle = "#7f1d1d";
+        ctx.fillRect(wx, wy, TILE + 1, TILE + 1);
+        const pulse = 0.75 + Math.sin(globalTime * 3.5 + c * 1.3 + r) * 0.2;
+        ctx.fillStyle = `rgba(234, 88, 12, ${pulse})`;
+        ctx.beginPath();
+        ctx.ellipse(wx + 48, wy + 48, 34, 28, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#facc15";
+        const bx = wx + 48 + Math.sin(globalTime * 2 + r) * 12;
+        const by = wy + 48 + Math.cos(globalTime * 2 + c) * 10;
+        ctx.beginPath();
+        ctx.arc(bx, by, 7 + Math.sin(globalTime * 5 + c) * 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#090c12";
+        if (mapGrid[r - 1]?.[c] === 0) ctx.fillRect(wx, wy, TILE + 1, 5);
+        if (mapGrid[r + 1]?.[c] === 0) ctx.fillRect(wx, wy + TILE - 5, TILE + 1, 5);
+        if (mapGrid[r]?.[c - 1] === 0) ctx.fillRect(wx, wy, 5, TILE + 1);
+        if (mapGrid[r]?.[c + 1] === 0) ctx.fillRect(wx + TILE - 5, wy, 5, TILE + 1);
+      }
+
+      if (t === 3) {
+        // Sturdy cel-shaded wooden bridge planks over water/lava
+        ctx.fillStyle = "#7c3f1d";
+        ctx.strokeStyle = "#090c12";
+        ctx.lineWidth = 3;
+        ctx.fillRect(wx + 4, wy + 2, TILE - 8, TILE - 4);
+        ctx.strokeRect(wx + 4, wy + 2, TILE - 8, TILE - 4);
+        ctx.strokeStyle = "#4a2511";
+        ctx.lineWidth = 2;
+        for (let py = 18; py < TILE - 8; py += 20) {
+          ctx.beginPath();
+          ctx.moveTo(wx + 6, wy + py);
+          ctx.lineTo(wx + TILE - 6, wy + py);
+          ctx.stroke();
+        }
+      }
+    }
+  }
 
   // Cel-shaded Floor Spike & Poison Traps (from traps_sheet.jpg)
   ctx.imageSmoothingEnabled = true;
@@ -2056,6 +2219,17 @@ document.getElementById("restart-btn").addEventListener("click", () => {
 });
 
 document.getElementById("export-map-btn").addEventListener("click", exportFullMapPng);
+
+document.querySelectorAll(".map-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const id = Number(btn.dataset.map);
+    if (!id || id === currentMapId) return;
+    currentMapId = id;
+    document.querySelectorAll(".map-btn").forEach((b) => b.classList.toggle("active", Number(b.dataset.map) === id));
+    initGame(player ? player.charName : "Valkyrie_1");
+    showBanner(id === 2 ? "🗺️ Map 2: Phế Tích Ngập Nước & Lò Dung Nham!" : "🗺️ Map 1: Hầm Ngục Đá Cổ!", 2400);
+  });
+});
 
 loadAssets().then(() => {
   initGame("Valkyrie_1");

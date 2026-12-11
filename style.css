@@ -147,6 +147,34 @@ body {
   color: #fbbf24;
 }
 
+.map-switch {
+  display: flex;
+  gap: 6px;
+}
+
+.map-btn {
+  background: #1f2937;
+  color: #cbd5e1;
+  border: 1px solid #374151;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: all 0.15s;
+}
+
+.map-btn:hover {
+  background: #374151;
+}
+
+.map-btn.active {
+  background: #0ea5e9;
+  border-color: #38bdf8;
+  color: #fff;
+}
+
 #minimap-panel {
   position: absolute;
   top: 72px;
