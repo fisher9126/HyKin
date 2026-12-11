@@ -1,7 +1,9 @@
 const TILE = 96;
-const ARENA_W = 2400;
-const ARENA_H = 1800;
-const CAMERA_ZOOM = 0.85;
+const MAP_COLS = 40;
+const MAP_ROWS = 30;
+const WORLD_W = MAP_COLS * TILE;
+const WORLD_H = MAP_ROWS * TILE;
+const CAMERA_ZOOM = 0.82;
 
 const USED_ANIMS = [
   "Idle",
@@ -29,12 +31,17 @@ const ENEMY_CONFIG = {
   Goblin: { hp: 55, speed: 160, dmg: 10, range: 58, scale: 0.16, attackCd: 1.0, evasion: 0.15 },
   Orc: { hp: 105, speed: 130, dmg: 18, range: 68, scale: 0.19, attackCd: 1.25, evasion: 0.08 },
   Ogre: { hp: 230, speed: 100, dmg: 30, range: 82, scale: 0.25, attackCd: 1.6, evasion: 0.04 },
+  BossLich: { hp: 340, speed: 112, dmg: 24, range: 96, scale: 0.34, attackCd: 1.35, evasion: 0.05, sprite: "Ogre", tint: 0xc084fc, label: "👑 Chúa Tể Hầm Ngục", isBoss: true },
 };
 
 let selectedCharGlobal = "Valkyrie_1";
 let activeScene = null;
 
-function showBanner(msg, duration = 2000) {
+function tileCenter(c, r) {
+  return { x: c * TILE + TILE / 2, y: r * TILE + TILE / 2 };
+}
+
+function showBanner(msg, duration = 2200) {
   const el = document.getElementById("banner-msg");
   el.textContent = msg;
   el.classList.remove("hidden");
@@ -42,9 +49,88 @@ function showBanner(msg, duration = 2000) {
   el._timer = setTimeout(() => el.classList.add("hidden"), duration);
 }
 
-class CombatScene extends Phaser.Scene {
+// Clean residual 1-2px green chroma fringe from transparent PNGs
+function cleanChromaCanvas(img, trimPx = 0) {
+  const sx = trimPx, sy = trimPx;
+  const sw = Math.max(1, img.width - trimPx * 2);
+  const sh = Math.max(1, img.height - trimPx * 2);
+  const c = document.createElement("canvas");
+  c.width = sw;
+  c.height = sh;
+  const ctx = c.getContext("2d");
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+  const id = ctx.getImageData(0, 0, sw, sh);
+  const d = id.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] === 0) continue;
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    const maxRB = Math.max(r, b);
+    const greenness = g - maxRB;
+    if (greenness > 14) {
+      if (d[i + 3] < 220 || greenness > 42) {
+        d[i + 3] = 0;
+      } else {
+        d[i + 1] = maxRB;
+      }
+    }
+  }
+  ctx.putImageData(id, 0, 0);
+  return c;
+}
+
+const ASSET_BASE = "assets/map1_assets";
+const FLOOR_FILES = [
+  "01_tiles_walls_doors/01_gach_da_thuong",
+  "01_tiles_walls_doors/02_gach_nut",
+  "01_tiles_walls_doors/03_gach_reu",
+  "01_tiles_walls_doors/04_gach_dinh_mau",
+  "01_tiles_walls_doors/05_gach_dat_vun",
+  "01_tiles_walls_doors/06_gach_hoa_van",
+  "01_tiles_walls_doors/08_gach_song_sat",
+];
+
+const EXTRA_ASSETS = [
+  "01_tiles_walls_doors/10_tuong_thang_ngang",
+  "01_tiles_walls_doors/11_tuong_thang_doc",
+  "01_tiles_walls_doors/33_tuong_nut_loi_an",
+  "01_tiles_walls_doors/19_dong_gach_do_nat",
+  "01_tiles_walls_doors/20_cot_da_tron",
+  "01_tiles_walls_doors/22_cot_da_hoa_van",
+  "02_props_loot_crypt_prison/01_duoc_gan_tuong_1",
+  "02_props_loot_crypt_prison/03_gia_nen_da",
+  "02_props_loot_crypt_prison/04_lu_huong_khoi",
+  "02_props_loot_crypt_prison/05_lo_than_san",
+  "02_props_loot_crypt_prison/09_ruong_go",
+  "02_props_loot_crypt_prison/10_ruong_sat",
+  "02_props_loot_crypt_prison/11_ruong_khoa_dau_lau",
+  "02_props_loot_crypt_prison/12_ruong_kho_bau_vang",
+  "02_props_loot_crypt_prison/14_thung_go_tron",
+  "02_props_loot_crypt_prison/16_bao_tai",
+  "02_props_loot_crypt_prison/17_dong_tien_vang",
+  "02_props_loot_crypt_prison/18_vai_gom_co",
+  "02_props_loot_crypt_prison/20_quan_tai_da_kin",
+  "02_props_loot_crypt_prison/21_quan_tai_mo_bo_xuong",
+  "02_props_loot_crypt_prison/22_bia_mo_da_co",
+  "02_props_loot_crypt_prison/23_dong_xuong_kho",
+  "02_props_loot_crypt_prison/24_dong_hop_so",
+  "02_props_loot_crypt_prison/26_buc_tho_da",
+  "02_props_loot_crypt_prison/28_xich_sat_treo_tuong",
+  "02_props_loot_crypt_prison/29_song_sat_nha_tu",
+  "02_props_loot_crypt_prison/30_cui_sat_treo",
+  "02_props_loot_crypt_prison/31_ban_tra_tan_go",
+  "02_props_loot_crypt_prison/32_rao_go_nhon",
+  "02_props_loot_crypt_prison/33_rao_chan_tam",
+  "02_props_loot_crypt_prison/35_dong_rom_kho",
+  "03_traps_mechanisms_portals/01_bay_chong_san_thu",
+  "03_traps_mechanisms_portals/02_bay_chong_dam_mau",
+  "03_traps_mechanisms_portals/18_tram_dich_chuyen_waypoint",
+  "03_traps_mechanisms_portals/20_cong_thoat_hiem_extraction",
+  "03_traps_mechanisms_portals/23_dai_phun_nuoc_hoi_phuc",
+];
+
+class DungeonScene extends Phaser.Scene {
   constructor() {
-    super("CombatScene");
+    super("DungeonScene");
     this.texturesReady = false;
   }
 
@@ -56,23 +142,27 @@ class CombatScene extends Phaser.Scene {
       fill.style.width = `${pct}%`;
       text.textContent = `${pct}%`;
     });
+
     this.load.json("manifest", "assets/manifest.json");
+    this.load.json("map1", "maps/map1.json");
+    for (const p of [...FLOOR_FILES, ...EXTRA_ASSETS]) {
+      this.load.image(`raw__${p}`, `${ASSET_BASE}/${p}.png`);
+    }
   }
 
   create() {
     activeScene = this;
     if (!this.texturesReady) {
-      this.prepareCharacters();
+      this.prepareAssetsAndCharacters();
     } else {
       this.startRun();
     }
   }
 
-  prepareCharacters() {
-    // Procedural spark texture for hit VFX
+  prepareAssetsAndCharacters() {
+    // 1. Procedural spark texture for hit VFX
     const sparkC = document.createElement("canvas");
-    sparkC.width = 24;
-    sparkC.height = 24;
+    sparkC.width = 24; sparkC.height = 24;
     const sCtx = sparkC.getContext("2d");
     const sg = sCtx.createRadialGradient(12, 12, 1, 12, 12, 12);
     sg.addColorStop(0, "rgba(255,255,255,1)");
@@ -82,6 +172,17 @@ class CombatScene extends Phaser.Scene {
     sCtx.fillRect(0, 0, 24, 24);
     this.textures.addCanvas("spark", sparkC);
 
+    // 2. Defringe green chroma edge from all map1_assets
+    for (const p of FLOOR_FILES) {
+      const img = this.textures.get(`raw__${p}`).getSourceImage();
+      this.textures.addCanvas(p, cleanChromaCanvas(img, 3));
+    }
+    for (const p of EXTRA_ASSETS) {
+      const img = this.textures.get(`raw__${p}`).getSourceImage();
+      this.textures.addCanvas(p, cleanChromaCanvas(img, 0));
+    }
+
+    // 3. Queue character animations
     const manifest = this.cache.json.get("manifest");
     for (const [charName, anims] of Object.entries(manifest)) {
       for (const animName of USED_ANIMS) {
@@ -127,28 +228,108 @@ class CombatScene extends Phaser.Scene {
     this.tweens.killAll();
     this.time.removeAllEvents();
 
+    const mapData = this.cache.json.get("map1");
+    this.mapData = mapData;
+    this.mapGrid = mapData.grid.map((row) => [...row]);
+
     this.globalTime = 0;
     this.kills = 0;
-    this.spawnTimer = 2.0;
+    this.bossDefeated = false;
     this.gameEnded = false;
 
-    // Clean practice arena floor grid + border
-    const bg = this.add.graphics().setDepth(-100);
-    bg.fillStyle(0x111827, 1).fillRect(0, 0, ARENA_W, ARENA_H);
-    bg.lineStyle(1, 0x1f2937, 0.7);
-    for (let x = 0; x <= ARENA_W; x += TILE) bg.lineBetween(x, 0, x, ARENA_H);
-    for (let y = 0; y <= ARENA_H; y += TILE) bg.lineBetween(0, y, ARENA_W, y);
-    bg.lineStyle(6, 0x334155, 1).strokeRect(TILE / 2, TILE / 2, ARENA_W - TILE, ARENA_H - TILE);
+    // 1. Bake Clean Varied Floor Layer
+    this.buildFloorLayer(mapData);
 
-    // Player
-    const px = ARENA_W / 2, py = ARENA_H / 2;
+    // 2. Bake Walls & Crisp Corners using 10_tuong_thang_ngang & 11_tuong_thang_doc
+    this.buildWalls();
+
+    // 3. Breakable Cracked Walls (tile = 6)
+    this.crackedWalls = [];
+    for (let r = 0; r < MAP_ROWS; r++) {
+      for (let c = 0; c < MAP_COLS; c++) {
+        if (this.mapGrid[r][c] === 6) {
+          const sp = this.add.image(c * TILE + TILE / 2, r * TILE + TILE / 2, "01_tiles_walls_doors/33_tuong_nut_loi_an")
+            .setDisplaySize(TILE, TILE).setDepth(r * TILE + 8);
+          this.crackedWalls.push({ r, c, wx: c * TILE, wy: r * TILE, gfx: sp, broken: false });
+        }
+      }
+    }
+
+    // 4. Traps
+    this.traps = (mapData.traps || []).map(([c, r], idx) => {
+      const sp = this.add.image(c * TILE + TILE / 2, r * TILE + TILE / 2, "03_traps_mechanisms_portals/01_bay_chong_san_thu")
+        .setDisplaySize(TILE - 10, TILE - 10).setDepth(-60);
+      return { x: c * TILE + 8, y: r * TILE + 8, w: TILE - 16, h: TILE - 16, phase: (idx * 0.85) % 3.6, sp };
+    });
+
+    // 5. Props (Barricades, Pillars, Coffins, Prison Bars, Altars, Loot Decor)
+    for (const [key, c, r] of (mapData.props || [])) {
+      const p = tileCenter(c, r);
+      const sp = this.add.image(p.x, p.y, key).setDepth(p.y - 2);
+      let targetH = 74;
+      if (key.includes("cot_da")) targetH = 92;
+      else if (key.includes("song_sat") || key.includes("cui_sat")) targetH = 84;
+      else if (key.includes("quan_tai") || key.includes("buc_tho") || key.includes("dai_phun")) targetH = 82;
+      sp.setDisplaySize(targetH * (sp.width / sp.height), targetH);
+    }
+
+    // 6. Ambient Braziers, Candles, Censers & Wall Torches
+    this.lightsList = [];
+    for (const [name, c, r] of (mapData.lights || [])) {
+      const p = tileCenter(c, r);
+      const sp = this.add.image(p.x, p.y, `02_props_loot_crypt_prison/${name}`).setDepth(p.y);
+      sp.setDisplaySize(72 * (sp.width / sp.height), 72);
+      const pl = this.add.pointlight(p.x, p.y - 6, 0xfb923c, 155, 0.36, 0.06).setDepth(p.y - 1);
+      this.lightsList.push(pl);
+    }
+    for (const [c, r] of (mapData.wallTorches || [])) {
+      const tx = c * TILE + TILE / 2;
+      const ty = r * TILE + TILE * 0.65;
+      const sp = this.add.image(tx, ty, "02_props_loot_crypt_prison/01_duoc_gan_tuong_1").setDepth(r * TILE + 14);
+      sp.setDisplaySize(54 * (sp.width / sp.height), 54);
+      const pl = this.add.pointlight(tx, ty + 18, 0xfbbf24, 130, 0.30, 0.07).setDepth(r * TILE + 10);
+      this.lightsList.push(pl);
+    }
+
+    // 7. Chests
+    const CHEST_META = {
+      1: { key: "02_props_loot_crypt_prison/09_ruong_go", label: "Rương Gỗ [F]", color: "#d6a87c" },
+      2: { key: "02_props_loot_crypt_prison/10_ruong_sat", label: "Rương Sắt [F]", color: "#cbd5e1" },
+      3: { key: "02_props_loot_crypt_prison/11_ruong_khoa_dau_lau", label: "Rương Vàng [F]", color: "#facc15" },
+      4: { key: "02_props_loot_crypt_prison/11_ruong_khoa_dau_lau", label: "Rương Kim Cương [F]", color: "#38bdf8" },
+      5: { key: "02_props_loot_crypt_prison/11_ruong_khoa_dau_lau", label: "Rương Boss [F]", color: "#f87171" },
+    };
+    this.chests = (mapData.chests || []).map(([c, r, tier]) => {
+      const pos = tileCenter(c, r);
+      const tm = CHEST_META[tier] || CHEST_META[1];
+      const sp = this.add.image(pos.x, pos.y, tm.key).setDepth(pos.y);
+      sp.setDisplaySize(66 * (sp.width / sp.height), 66);
+      const label = this.add.text(pos.x, pos.y - 44, tm.label, {
+        font: "bold 12px sans-serif", color: tm.color, stroke: "#090c12", strokeThickness: 4,
+      }).setOrigin(0.5).setDepth(pos.y + 5);
+      return { x: pos.x, y: pos.y, tier, opened: false, sp, label };
+    });
+
+    // 8. Extraction Portal
+    const pp = tileCenter(...mapData.portal);
+    const portalCircle = this.add.circle(pp.x, pp.y, 48, 0x334155, 0.25).setStrokeStyle(4, 0x64748b).setDepth(-55);
+    const portalVfx = this.add.image(pp.x, pp.y, "03_traps_mechanisms_portals/20_cong_thoat_hiem_extraction")
+      .setDisplaySize(116, 116).setVisible(false).setDepth(-54);
+    const portalLight = this.add.pointlight(pp.x, pp.y, 0x38bdf8, 180, 0.45, 0.06).setVisible(false).setDepth(-53);
+    const portalText = this.add.text(pp.x, pp.y - 68, "CỔNG THOÁT (KHÓA)", {
+      font: "bold 13px sans-serif", color: "#94a3b8", stroke: "#090c12", strokeThickness: 4,
+    }).setOrigin(0.5).setDepth(-50);
+    this.portal = { x: pp.x, y: pp.y, active: false, circle: portalCircle, vfx: portalVfx, light: portalLight, label: portalText };
+
+    // 9. Player
+    const spPos = tileCenter(...mapData.spawn);
     const pCfg = CHAR_CONFIG[selectedCharGlobal];
-    const pShadow = this.add.ellipse(px, py + 18, 48, 16, 0x000000, 0.48).setDepth(py - 1);
-    const pSprite = this.add.sprite(px, py, `${selectedCharGlobal}__Idle__0`).setScale(pCfg.scale).setOrigin(0.5, 0.58).setDepth(py);
+    const pShadow = this.add.ellipse(spPos.x, spPos.y + 18, 48, 16, 0x000000, 0.48).setDepth(spPos.y - 1);
+    const pSprite = this.add.sprite(spPos.x, spPos.y, `${selectedCharGlobal}__Idle__0`).setScale(pCfg.scale).setOrigin(0.5, 0.58).setDepth(spPos.y);
     pSprite.play(`${selectedCharGlobal}__Idle`);
 
     this.player = {
-      x: px, y: py, r: 24,
+      x: spPos.x, y: spPos.y, r: 22,
       charName: selectedCharGlobal,
       hp: pCfg.maxHp, maxHp: pCfg.maxHp,
       stamina: 100, maxStamina: 100,
@@ -158,21 +339,14 @@ class CombatScene extends Phaser.Scene {
       sprite: pSprite, shadow: pShadow,
     };
 
-    // Enemies
+    // 10. Enemies
     this.enemies = [];
-    const initialSpawns = [
-      ["Goblin", px - 360, py - 240],
-      ["Goblin", px + 360, py - 220],
-      ["Orc", px - 380, py + 260],
-      ["Orc", px + 380, py + 240],
-      ["Ogre", px, py - 420],
-    ];
-    for (const [type, ex, ey] of initialSpawns) {
-      this.spawnEnemy(type, ex, ey);
+    for (const [type, c, r] of (mapData.enemies || [])) {
+      const p = tileCenter(c, r);
+      this.spawnEnemy(type, p.x, p.y);
     }
 
     this.projectiles = [];
-
     this.sparkEmitter = this.add.particles(0, 0, "spark", {
       speed: { min: 90, max: 240 },
       scale: { start: 0.75, end: 0 },
@@ -182,11 +356,13 @@ class CombatScene extends Phaser.Scene {
       emitting: false,
     }).setDepth(5000);
 
+    // 11. Camera
     const cam = this.cameras.main;
-    cam.setBounds(0, 0, ARENA_W, ARENA_H);
+    cam.setBounds(0, 0, WORLD_W, WORLD_H);
     cam.setZoom(CAMERA_ZOOM);
     cam.startFollow(this.player.sprite, true, 0.14, 0.14);
 
+    // 12. Input
     this.keys = this.input.keyboard.addKeys({
       W: "W", A: "A", S: "S", D: "D",
       UP: "UP", DOWN: "DOWN", LEFT: "LEFT", RIGHT: "RIGHT",
@@ -201,70 +377,244 @@ class CombatScene extends Phaser.Scene {
 
     document.getElementById("end-modal").classList.add("hidden");
     this.updateHud();
-    showBanner("⚔️ Đấu trường Di chuyển & Chiến đấu sẵn sàng!", 2200);
+    showBanner(`🗺️ ${mapData.name} — Hạ Chúa Tể Hầm Ngục để mở Cổng Thoát!`, 3000);
+  }
+
+  buildFloorLayer(mapData) {
+    const floorCanvas = document.createElement("canvas");
+    floorCanvas.width = WORLD_W;
+    floorCanvas.height = WORLD_H;
+    const fCtx = floorCanvas.getContext("2d");
+
+    const getImg = (name) => this.textures.get(`01_tiles_walls_doors/${name}`).getSourceImage();
+    const tRegular = getImg("01_gach_da_thuong");
+    const tCrack = getImg("02_gach_nut");
+    const tMoss = getImg("03_gach_reu");
+    const tBlood = getImg("04_gach_dinh_mau");
+    const tDirt = getImg("05_gach_dat_vun");
+    const tPattern = getImg("06_gach_hoa_van");
+    const tGrate = getImg("08_gach_song_sat");
+    const trapSet = new Set((mapData.traps || []).map(([c, r]) => `${c},${r}`));
+
+    for (let r = 0; r < MAP_ROWS; r++) {
+      for (let c = 0; c < MAP_COLS; c++) {
+        if (this.mapGrid[r][c] === 1) continue;
+        const hash = ((c * 73856093) ^ (r * 19349663)) >>> 0;
+        let img = tRegular;
+
+        if (trapSet.has(`${c},${r}`)) {
+          img = tBlood;
+        } else if (r >= 22 && r <= 27 && c >= 11 && c <= 20 && (c === 13 || c === 16 || c === 19) && r === 23) {
+          img = tGrate; // Prison drain grates
+        } else if ((r <= 6 && c >= 12 && c <= 24) || (r >= 8 && r <= 18 && c >= 2 && c <= 9)) {
+          img = (c + r) % 2 === 0 ? tPattern : tRegular; // Boss & Altar rooms
+        } else if (r >= 12 && r <= 19 && c >= 28 && c <= 37) {
+          img = hash % 4 === 0 ? tDirt : (hash % 3 === 0 ? tCrack : tRegular); // Secret Treasure Room
+        } else {
+          const roll = hash % 100;
+          if (roll < 78) img = tRegular;
+          else if (roll < 90) img = tCrack;
+          else img = tMoss;
+        }
+        fCtx.drawImage(img, c * TILE, r * TILE, TILE + 1, TILE + 1);
+      }
+    }
+
+    if (this.textures.exists("floor_baked")) this.textures.remove("floor_baked");
+    this.textures.addCanvas("floor_baked", floorCanvas);
+    this.add.image(WORLD_W / 2, WORLD_H / 2, "floor_baked").setDepth(-100);
+  }
+
+  buildWalls() {
+    const isWall = (r, c) => (r < 0 || r >= MAP_ROWS || c < 0 || c >= MAP_COLS ? true : this.mapGrid[r][c] === 1);
+    const wallHImg = this.textures.get("01_tiles_walls_doors/10_tuong_thang_ngang").getSourceImage();
+    const wallVImg = this.textures.get("01_tiles_walls_doors/11_tuong_thang_doc").getSourceImage();
+
+    const shadowGfx = this.add.graphics().setDepth(-80);
+
+    for (let r = 0; r < MAP_ROWS; r++) {
+      let hasWall = false;
+      for (let c = 0; c < MAP_COLS; c++) { if (isWall(r, c)) { hasWall = true; break; } }
+      if (!hasWall) continue;
+
+      const rowCanvas = document.createElement("canvas");
+      rowCanvas.width = WORLD_W;
+      rowCanvas.height = TILE + 2;
+      const rCtx = rowCanvas.getContext("2d");
+      const capH = 30;
+
+      for (let c = 0; c < MAP_COLS; c++) {
+        if (!isWall(r, c)) continue;
+        const wx = c * TILE;
+
+        const nFloor = !isWall(r - 1, c);
+        const sFloor = !isWall(r + 1, c);
+        const wFloor = !isWall(r, c - 1);
+        const eFloor = !isWall(r, c + 1);
+        const nwFloor = !isWall(r - 1, c - 1);
+        const neFloor = !isWall(r - 1, c + 1);
+        const swFloor = !isWall(r + 1, c - 1);
+        const seFloor = !isWall(r + 1, c + 1);
+
+        // Deep dark void outside rooms
+        if (!nFloor && !sFloor && !wFloor && !eFloor && !nwFloor && !neFloor && !swFloor && !seFloor) {
+          rCtx.fillStyle = "#0b0f16";
+          rCtx.fillRect(wx, 0, TILE + 1, TILE + 1);
+          continue;
+        }
+
+        // Drop shadows on adjacent floor tiles
+        if (sFloor) shadowGfx.fillStyle(0x000000, 0.34).fillRect(wx, (r + 1) * TILE, TILE + 1, 16);
+        if (eFloor) shadowGfx.fillStyle(0x000000, 0.24).fillRect(wx + TILE, r * TILE, 10, TILE + 1);
+        if (wFloor) shadowGfx.fillStyle(0x000000, 0.24).fillRect(wx - 10, r * TILE, 10, TILE + 1);
+
+        // Wall top stone cap matching 10_tuong_thang_ngang
+        rCtx.fillStyle = "#48525e";
+        rCtx.fillRect(wx, 0, TILE + 1, TILE + 1);
+        rCtx.strokeStyle = "#323a44";
+        rCtx.lineWidth = 2;
+        rCtx.strokeRect(wx + 1, 1, TILE / 2 - 1, TILE / 2 - 1);
+        rCtx.strokeRect(wx + TILE / 2, 1, TILE / 2, TILE / 2 - 1);
+        rCtx.strokeRect(wx + 1, TILE / 2, TILE / 2 - 1, TILE / 2);
+        rCtx.strokeRect(wx + TILE / 2, TILE / 2, TILE / 2, TILE / 2);
+
+        // Vertical wall masonry (when bordering left/right floor and not a south front face)
+        if ((wFloor || eFloor) && !sFloor) {
+          rCtx.drawImage(wallVImg, 0, 0, wallVImg.width, wallVImg.height, wx, 0, TILE + 1, TILE + 1);
+        }
+
+        // South-facing front brick wall (using 10_tuong_thang_ngang)
+        if (sFloor) {
+          const srcY = Math.floor(wallHImg.height * 0.24);
+          const srcH = Math.floor(wallHImg.height * 0.74);
+          rCtx.drawImage(wallHImg, 0, srcY, wallHImg.width, srcH, wx, capH, TILE + 1, TILE - capH);
+          rCtx.fillStyle = "#8a95a3";
+          rCtx.fillRect(wx, capH - 4, TILE + 1, 3);
+          rCtx.fillStyle = "#0b0f16";
+          rCtx.fillRect(wx, capH - 1, TILE + 1, 2);
+          rCtx.fillRect(wx, TILE - 4, TILE + 1, 4);
+        }
+
+        // Crisp dark outlines & inner highlights for all edges & corners
+        if (nFloor) {
+          rCtx.fillStyle = "#8a95a3";
+          rCtx.fillRect(wx, 4, TILE + 1, 3);
+          rCtx.fillStyle = "#0b0f16";
+          rCtx.fillRect(wx, 0, TILE + 1, 4);
+        }
+        if (wFloor) {
+          rCtx.fillStyle = "#8a95a3";
+          rCtx.fillRect(wx + 4, 0, 3, TILE + 1);
+          rCtx.fillStyle = "#0b0f16";
+          rCtx.fillRect(wx, 0, 4, TILE + 1);
+        }
+        if (eFloor) {
+          rCtx.fillStyle = "#8a95a3";
+          rCtx.fillRect(wx + TILE - 7, 0, 3, TILE + 1);
+          rCtx.fillStyle = "#0b0f16";
+          rCtx.fillRect(wx + TILE - 4, 0, 5, TILE + 1);
+        }
+
+        // Outer corner joints
+        rCtx.fillStyle = "#0b0f16";
+        if (nwFloor && !nFloor && !wFloor) rCtx.fillRect(wx, 0, 5, 5);
+        if (neFloor && !nFloor && !eFloor) rCtx.fillRect(wx + TILE - 5, 0, 5, 5);
+        if (swFloor && !sFloor && !wFloor) rCtx.fillRect(wx, TILE - 5, 5, 5);
+        if (seFloor && !sFloor && !eFloor) rCtx.fillRect(wx + TILE - 5, TILE - 5, 5, 5);
+      }
+
+      const texKey = `wall_row_${r}`;
+      if (this.textures.exists(texKey)) this.textures.remove(texKey);
+      this.textures.addCanvas(texKey, rowCanvas);
+      this.add.image(WORLD_W / 2, r * TILE + TILE / 2, texKey).setDepth(r * TILE + 8);
+    }
   }
 
   spawnEnemy(type, x, y) {
     const cfg = ENEMY_CONFIG[type];
-    const shadow = this.add.ellipse(x, y + 18, type === "Ogre" ? 54 : 40, 14, 0x000000, 0.45).setDepth(y - 1);
-    const sp = this.add.sprite(x, y, `${type}__Idle__0`).setScale(cfg.scale).setOrigin(0.5, 0.58).setDepth(y);
-    sp.play(`${type}__Idle`);
-    const bw = type === "Ogre" ? 56 : 40;
-    const hpBg = this.add.rectangle(x, y - 46, bw, 6, 0x111827).setDepth(y + 10);
-    const hpFill = this.add.rectangle(x - bw / 2, y - 46, bw, 6, 0xef4444).setOrigin(0, 0.5).setDepth(y + 11);
-    const label = this.add.text(x, y - 56, type, { font: "11px sans-serif", color: "#cbd5e1", stroke: "#090c12", strokeThickness: 3 }).setOrigin(0.5).setDepth(y + 11);
+    const animType = cfg.sprite || type;
+    const shadow = this.add.ellipse(x, y + 18, cfg.isBoss ? 76 : (type === "Ogre" ? 54 : 40), cfg.isBoss ? 22 : 14, 0x000000, 0.48).setDepth(y - 1);
+    const sp = this.add.sprite(x, y, `${animType}__Idle__0`).setScale(cfg.scale).setOrigin(0.5, 0.58).setDepth(y);
+    if (cfg.tint) sp.setTint(cfg.tint);
+    sp.play(`${animType}__Idle`);
+    const bw = cfg.isBoss ? 92 : (type === "Ogre" ? 56 : 40);
+    const hpY = cfg.isBoss ? y - 72 : y - 46;
+    const hpBg = this.add.rectangle(x, hpY, bw, cfg.isBoss ? 9 : 6, 0x111827).setDepth(y + 10);
+    const hpFill = this.add.rectangle(x - bw / 2, hpY, bw, cfg.isBoss ? 9 : 6, cfg.isBoss ? 0xa855f7 : 0xef4444).setOrigin(0, 0.5).setDepth(y + 11);
+    const label = this.add.text(x, hpY - 12, cfg.label || type, {
+      font: cfg.isBoss ? "bold 13px sans-serif" : "11px sans-serif",
+      color: cfg.isBoss ? "#f5d0fe" : "#cbd5e1",
+      stroke: "#090c12", strokeThickness: 3,
+    }).setOrigin(0.5).setDepth(y + 11);
 
     this.enemies.push({
-      type, x, y, r: type === "Ogre" ? 30 : 22,
+      type, animType, x, y, r: cfg.isBoss ? 38 : (type === "Ogre" ? 30 : 22),
       hp: cfg.hp, maxHp: cfg.hp, speed: cfg.speed, dmg: cfg.dmg, range: cfg.range,
+      isBoss: Boolean(cfg.isBoss), baseTint: cfg.tint || null,
       attackCd: 0, flashTimer: 0, dead: false, lockedAnim: false, bw,
       sprite: sp, shadow, hpBg, hpFill, label,
     });
   }
 
   playOneShot(ent, animName) {
-    const key = `${ent.charName || ent.type}__${animName}`;
+    const key = `${ent.animType || ent.charName || ent.type}__${animName}`;
     if (!this.anims.exists(key)) return;
     ent.lockedAnim = true;
     ent.sprite.play(key);
     ent.sprite.once("animationcomplete", () => {
       ent.lockedAnim = false;
-      if (!ent.dead) ent.sprite.play(`${ent.charName || ent.type}__Idle`, true);
+      if (!ent.dead) ent.sprite.play(`${ent.animType || ent.charName || ent.type}__Idle`, true);
     });
   }
 
-  clampArena(ent) {
-    const pad = TILE / 2 + ent.r;
-    ent.x = Math.max(pad, Math.min(ARENA_W - pad, ent.x));
-    ent.y = Math.max(pad, Math.min(ARENA_H - pad, ent.y));
+  isWallAtWorld(wx, wy) {
+    const c = Math.floor(wx / TILE);
+    const r = Math.floor(wy / TILE);
+    if (r < 0 || r >= MAP_ROWS || c < 0 || c >= MAP_COLS) return true;
+    const t = this.mapGrid[r][c];
+    return t === 1 || t === 6;
+  }
+
+  resolveCircleWorld(ent) {
+    ent.x = Math.max(TILE + ent.r, Math.min(WORLD_W - TILE - ent.r, ent.x));
+    ent.y = Math.max(TILE + ent.r, Math.min(WORLD_H - TILE - ent.r, ent.y));
+    const minC = Math.max(0, Math.floor((ent.x - ent.r) / TILE) - 1);
+    const maxC = Math.min(MAP_COLS - 1, Math.floor((ent.x + ent.r) / TILE) + 1);
+    const minR = Math.max(0, Math.floor((ent.y - ent.r) / TILE) - 1);
+    const maxR = Math.min(MAP_ROWS - 1, Math.floor((ent.y + ent.r) / TILE) + 1);
+    for (let r = minR; r <= maxR; r++) {
+      for (let c = minC; c <= maxC; c++) {
+        const t = this.mapGrid[r][c];
+        if (t !== 1 && t !== 6) continue;
+        const rx = c * TILE, ry = r * TILE;
+        const nx = Math.max(rx, Math.min(ent.x, rx + TILE));
+        const ny = Math.max(ry, Math.min(ent.y, ry + TILE));
+        const dx = ent.x - nx, dy = ent.y - ny;
+        const distSq = dx * dx + dy * dy;
+        if (distSq < ent.r * ent.r) {
+          const dist = Math.sqrt(distSq) || 0.001;
+          const overlap = ent.r - dist;
+          ent.x += (dx / dist) * overlap;
+          ent.y += (dy / dist) * overlap;
+        }
+      }
+    }
   }
 
   addFloatingText(x, y, text, color = "#ffffff", scale = 1) {
     const t = this.add.text(x, y, text, {
       font: `bold ${Math.round(18 * scale)}px system-ui, sans-serif`,
-      color,
-      stroke: "#090c12",
-      strokeThickness: 4,
+      color, stroke: "#090c12", strokeThickness: 4,
     }).setOrigin(0.5).setDepth(8000);
     this.tweens.add({
-      targets: t,
-      y: y - 42,
-      alpha: 0,
-      duration: 750,
-      ease: "Cubic.Out",
+      targets: t, y: y - 42, alpha: 0, duration: 750, ease: "Cubic.Out",
       onComplete: () => t.destroy(),
     });
   }
 
   spawnHitVfx(x, y, radius = 40, tint = 0xfbbf24) {
     const ring = this.add.circle(x, y, 8, tint, 0.45).setStrokeStyle(3, 0xffffff, 0.9).setDepth(6000);
-    this.tweens.add({
-      targets: ring,
-      scale: radius / 10,
-      alpha: 0,
-      duration: 240,
-      onComplete: () => ring.destroy(),
-    });
+    this.tweens.add({ targets: ring, scale: radius / 10, alpha: 0, duration: 240, onComplete: () => ring.destroy() });
     this.sparkEmitter.setParticleTint(tint);
     this.sparkEmitter.emitParticleAt(x, y, 10);
   }
@@ -284,28 +634,33 @@ class CombatScene extends Phaser.Scene {
     e.sprite.setTint(0xffffff);
     e.x += kx;
     e.y += ky;
-    this.clampArena(e);
+    this.resolveCircleWorld(e);
 
-    this.addFloatingText(
-      e.x + (Math.random() - 0.5) * 14,
-      e.y - 44,
-      isCrit ? `CRIT -${dmg}!` : `-${dmg}`,
-      isCrit ? "#facc15" : "#fb7185",
-      isCrit ? 1.35 : 1.05
-    );
+    this.addFloatingText(e.x + (Math.random() - 0.5) * 14, e.y - 44, isCrit ? `CRIT -${dmg}!` : `-${dmg}`, isCrit ? "#facc15" : "#fb7185", isCrit ? 1.35 : 1.05);
     this.spawnHitVfx(e.x, e.y - 8, isCrit ? 48 : 34, isCrit ? 0xfacc15 : 0xf97316);
     if (isCrit) this.cameras.main.shake(90, 0.004);
 
     if (e.hp <= 0) {
       e.hp = 0;
       e.dead = true;
+      if (e.isBoss) this.bossDefeated = true;
       e.hpBg.setVisible(false);
       e.hpFill.setVisible(false);
       e.label.setVisible(false);
-      e.sprite.play(`${e.type}__Dying`);
+      e.sprite.play(`${e.animType || e.type}__Dying`);
       this.kills++;
       this.sparkEmitter.setParticleTint(0xef4444);
       this.sparkEmitter.emitParticleAt(e.x, e.y, 16);
+
+      if (this.bossDefeated && !this.portal.active) {
+        this.portal.active = true;
+        this.portal.vfx.setVisible(true);
+        this.portal.light.setVisible(true);
+        this.portal.circle.setVisible(false);
+        this.portal.label.setText("CỔNG THOÁT HIỂM [F]").setColor("#7dd3fc");
+        showBanner("👑 Chúa Tể Hầm Ngục đã bị hạ! Cổng Thoát Hiểm đã mở!", 3600);
+      }
+
       this.time.delayedCall(1500, () => {
         e.sprite.destroy();
         e.shadow.destroy();
@@ -345,7 +700,7 @@ class CombatScene extends Phaser.Scene {
     if (p.hp <= 0) {
       this.gameEnded = true;
       p.sprite.play(`${p.charName}__Dying`);
-      this.showEndModal();
+      this.showEndModal(false);
     }
   }
 
@@ -364,6 +719,16 @@ class CombatScene extends Phaser.Scene {
       arcGfx.slice(0, 0, cfg.range, ang - 0.9, ang + 0.9, false);
       arcGfx.fillPath();
       this.tweens.add({ targets: arcGfx, alpha: 0, scale: 1.08, duration: 160, onComplete: () => arcGfx.destroy() });
+
+      for (const cw of this.crackedWalls) {
+        if (!cw.broken && Math.hypot(cw.wx + TILE / 2 - p.x, cw.wy + TILE / 2 - p.y) <= cfg.range + 48) {
+          cw.broken = true;
+          cw.gfx.destroy();
+          this.mapGrid[cw.r][cw.c] = 0;
+          this.spawnHitVfx(cw.wx + TILE / 2, cw.wy + TILE / 2, 70, 0xfbbf24);
+          showBanner("💥 Đã phá vỡ Tường Nứt Bí Mật!", 2000);
+        }
+      }
 
       for (const e of this.enemies) {
         if (e.dead) continue;
@@ -418,6 +783,16 @@ class CombatScene extends Phaser.Scene {
     const ring = this.add.circle(tx, ty, 20).setStrokeStyle(6, cfg.type === "melee" ? 0xfbbf24 : 0x34d399).setDepth(6500);
     this.tweens.add({ targets: ring, scale: rad / 20, alpha: 0, duration: 360, onComplete: () => ring.destroy() });
 
+    for (const cw of this.crackedWalls) {
+      if (!cw.broken && Math.hypot(cw.wx + TILE / 2 - tx, cw.wy + TILE / 2 - ty) <= rad + 48) {
+        cw.broken = true;
+        cw.gfx.destroy();
+        this.mapGrid[cw.r][cw.c] = 0;
+        this.spawnHitVfx(cw.wx + TILE / 2, cw.wy + TILE / 2, 70, 0xfbbf24);
+        showBanner("💥 Đã phá vỡ Tường Nứt Bí Mật!", 2000);
+      }
+    }
+
     for (const e of this.enemies) {
       if (!e.dead && Math.hypot(e.x - tx, e.y - ty) <= rad + e.r) {
         const ang = Math.atan2(e.y - tx, e.x - ty);
@@ -440,6 +815,31 @@ class CombatScene extends Phaser.Scene {
     this.updateHud();
   }
 
+  interact() {
+    const p = this.player;
+    if (!p || this.gameEnded) return;
+
+    if (this.portal.active && Math.hypot(p.x - this.portal.x, p.y - this.portal.y) < 95) {
+      this.gameEnded = true;
+      this.showEndModal(true);
+      return;
+    }
+
+    for (const ch of this.chests) {
+      if (!ch.opened && Math.hypot(p.x - ch.x, p.y - ch.y) < 88) {
+        ch.opened = true;
+        ch.sp.setTexture("02_props_loot_crypt_prison/12_ruong_kho_bau_vang");
+        ch.label.setText("Đã mở").setColor("#94a3b8");
+        const heal = 15 + ch.tier * 8;
+        p.hp = Math.min(p.maxHp, p.hp + heal);
+        this.addFloatingText(ch.x, ch.y - 44, `+${heal} HP`, "#34d399", 1.15);
+        this.spawnHitVfx(ch.x, ch.y, 48, 0xfacc15);
+        this.updateHud();
+        return;
+      }
+    }
+  }
+
   switchCharacter(charName) {
     if (!CHAR_CONFIG[charName] || !this.player || this.gameEnded) return;
     selectedCharGlobal = charName;
@@ -456,9 +856,9 @@ class CombatScene extends Phaser.Scene {
     showBanner(`✨ Đã chuyển sang ${cfg.label}`, 1600);
   }
 
-  showEndModal() {
-    document.getElementById("end-title").textContent = "WIPED! (TỬ TRẬN)";
-    document.getElementById("end-subtitle").textContent = "Bạn đã ngã xuống trong đấu trường.";
+  showEndModal(victory) {
+    document.getElementById("end-title").textContent = victory ? "EXTRACTED! (THOÁT HIỂM THÀNH CÔNG)" : "WIPED! (TỬ TRẬN)";
+    document.getElementById("end-subtitle").textContent = victory ? "Bạn đã chinh phục Hầm Ngục Bóng Tối!" : "Bạn đã ngã xuống trong hầm ngục.";
     document.getElementById("end-stats").innerHTML = `<div>💀 Quái đã hạ: <strong>${this.kills}</strong></div>`;
     document.getElementById("end-modal").classList.remove("hidden");
   }
@@ -522,24 +922,26 @@ class CombatScene extends Phaser.Scene {
         p.sprite.setFlipX(Math.cos(p.aimAngle) < 0);
       }
 
-      this.clampArena(p);
+      this.resolveCircleWorld(p);
       p.sprite.setPosition(p.x, p.y).setDepth(p.y);
       p.shadow.setPosition(p.x, p.y + 18).setDepth(p.y - 1);
 
       if (ptr.isDown && !ptr.rightButtonDown()) this.primaryAttack();
+
+      // Traps
+      for (const tr of this.traps) {
+        const cycle = (this.globalTime + tr.phase) % 3.6;
+        const active = cycle >= 2.1 && cycle <= 3.3;
+        tr.sp.setTexture(active ? "03_traps_mechanisms_portals/02_bay_chong_dam_mau" : "03_traps_mechanisms_portals/01_bay_chong_san_thu");
+        tr.sp.setTint(cycle >= 1.7 && cycle < 2.1 ? 0xfbbf24 : 0xffffff);
+        if (active && p.x > tr.x && p.x < tr.x + tr.w && p.y > tr.y && p.y < tr.y + tr.h) {
+          this.damagePlayer(12);
+        }
+      }
     }
 
-    // Spawn more enemies if fewer than 6 alive
-    this.spawnTimer -= dt;
-    const aliveCount = this.enemies.filter((e) => !e.dead).length;
-    if (this.spawnTimer <= 0 && aliveCount < 6 && !this.gameEnded) {
-      this.spawnTimer = 4.0;
-      const types = ["Goblin", "Goblin", "Orc", "Ogre"];
-      const t = types[Math.floor(Math.random() * types.length)];
-      const ang = Math.random() * Math.PI * 2;
-      const sx = Math.max(120, Math.min(ARENA_W - 120, p.x + Math.cos(ang) * 460));
-      const sy = Math.max(120, Math.min(ARENA_H - 120, p.y + Math.sin(ang) * 380));
-      this.spawnEnemy(t, sx, sy);
+    if (this.portal.active) {
+      this.portal.vfx.setAlpha(0.88 + Math.sin(this.globalTime * 4) * 0.12);
     }
 
     // Update Enemies
@@ -547,31 +949,35 @@ class CombatScene extends Phaser.Scene {
       e.attackCd = Math.max(0, e.attackCd - dt);
       if (e.flashTimer > 0) {
         e.flashTimer = Math.max(0, e.flashTimer - dt);
-        if (e.flashTimer === 0) e.sprite.clearTint();
+        if (e.flashTimer === 0) {
+          if (e.baseTint) e.sprite.setTint(e.baseTint);
+          else e.sprite.clearTint();
+        }
       }
       if (e.dead) continue;
       const dx = p.x - e.x, dy = p.y - e.y;
       const dist = Math.hypot(dx, dy);
       e.sprite.setFlipX(dx < 0);
 
-      if (dist < 620 && dist > e.range && !this.gameEnded) {
+      if (dist < 480 && dist > e.range && !this.gameEnded) {
         e.x += (dx / dist) * e.speed * dt;
         e.y += (dy / dist) * e.speed * dt;
-        this.clampArena(e);
-        if (!e.lockedAnim) e.sprite.play(`${e.type}__Running`, true);
+        this.resolveCircleWorld(e);
+        if (!e.lockedAnim) e.sprite.play(`${e.animType || e.type}__Running`, true);
       } else if (dist <= e.range && !this.gameEnded && e.attackCd <= 0) {
         e.attackCd = ENEMY_CONFIG[e.type].attackCd;
         this.playOneShot(e, "Slashing");
         this.damagePlayer(e.dmg);
-      } else if (dist >= 620 && !e.lockedAnim) {
-        e.sprite.play(`${e.type}__Idle`, true);
+      } else if (dist >= 480 && !e.lockedAnim) {
+        e.sprite.play(`${e.animType || e.type}__Idle`, true);
       }
 
       e.sprite.setPosition(e.x, e.y).setDepth(e.y);
       e.shadow.setPosition(e.x, e.y + 18).setDepth(e.y - 1);
-      e.hpBg.setPosition(e.x, e.y - 46).setDepth(e.y + 10);
-      e.hpFill.setPosition(e.x - e.bw / 2, e.y - 46).setDisplaySize(e.bw * (e.hp / e.maxHp), 6).setDepth(e.y + 11);
-      e.label.setPosition(e.x, e.y - 56).setDepth(e.y + 11);
+      const hpY = e.isBoss ? e.y - 72 : e.y - 46;
+      e.hpBg.setPosition(e.x, hpY).setDepth(e.y + 10);
+      e.hpFill.setPosition(e.x - e.bw / 2, hpY).setDisplaySize(e.bw * (e.hp / e.maxHp), e.isBoss ? 9 : 6).setDepth(e.y + 11);
+      e.label.setPosition(e.x, hpY - 12).setDepth(e.y + 11);
     }
 
     // Projectiles
@@ -582,7 +988,19 @@ class CombatScene extends Phaser.Scene {
       pr.life -= dt;
       pr.sp.setPosition(pr.x, pr.y);
 
-      let remove = pr.life <= 0 || pr.x < TILE / 2 || pr.x > ARENA_W - TILE / 2 || pr.y < TILE / 2 || pr.y > ARENA_H - TILE / 2;
+      let remove = pr.life <= 0 || this.isWallAtWorld(pr.x, pr.y);
+      if (pr.explosive) {
+        for (const cw of this.crackedWalls) {
+          if (!cw.broken && Math.hypot(cw.wx + TILE / 2 - pr.x, cw.wy + TILE / 2 - pr.y) < 62) {
+            cw.broken = true;
+            cw.gfx.destroy();
+            this.mapGrid[cw.r][cw.c] = 0;
+            this.spawnHitVfx(cw.wx + TILE / 2, cw.wy + TILE / 2, 70, 0xfbbf24);
+            showBanner("💥 Đã phá vỡ Tường Nứt Bí Mật!", 2000);
+            remove = true;
+          }
+        }
+      }
       if (!remove) {
         for (const e of this.enemies) {
           if (e.dead || pr.hitSet.has(e)) continue;
@@ -624,6 +1042,7 @@ window.addEventListener("keydown", (e) => {
   if (k === "j") activeScene.primaryAttack();
   else if (k === "k") activeScene.throwSkill();
   else if (k === "q") activeScene.triggerUltimate();
+  else if (k === "f") activeScene.interact();
   else if (["1", "2", "3", "4", "5", "6"].includes(e.key)) {
     const idx = parseInt(e.key, 10) - 1;
     const btns = document.querySelectorAll(".char-btn");
@@ -638,7 +1057,7 @@ new Phaser.Game({
   parent: "game-container",
   width: window.innerWidth,
   height: window.innerHeight,
-  backgroundColor: "#0b0e14",
+  backgroundColor: "#0b0f16",
   scale: { mode: Phaser.Scale.RESIZE, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [CombatScene],
+  scene: [DungeonScene],
 });

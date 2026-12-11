@@ -1,0 +1,12 @@
+{
+  "map_name": "Map 1 - Ham Nguc Bong Toi (Chroma Key #00FF00 + Transparent PNG)",
+  "total_extracted_sprites": 102,
+  "folders": {
+    "00_sheets_chroma_green": 4,
+    "00_sheets_transparent": 4,
+    "01_tiles_walls_doors": 35,
+    "02_props_loot_crypt_prison": 36,
+    "03_traps_mechanisms_portals": 23,
+    "04_room_modules_layouts": 8
+  }
+}
