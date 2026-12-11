@@ -31,6 +31,7 @@ const ENEMY_CONFIG = {
   Goblin: { hp: 55, speed: 160, dmg: 10, range: 58, scale: 0.16, gold: 15, attackCd: 1.0, evasion: 0.15 },
   Orc: { hp: 105, speed: 130, dmg: 18, range: 68, scale: 0.19, gold: 30, attackCd: 1.25, evasion: 0.08 },
   Ogre: { hp: 230, speed: 100, dmg: 30, range: 82, scale: 0.25, gold: 75, attackCd: 1.6, evasion: 0.04 },
+  BossLich: { hp: 360, speed: 112, dmg: 24, range: 96, scale: 0.34, gold: 250, attackCd: 1.35, evasion: 0.05, sprite: "Ogre", tint: 0xc084fc, label: "👑 Vua Xác Sống", isBoss: true },
 };
 
 const minimapCanvas = document.getElementById("minimap-canvas");
@@ -338,6 +339,8 @@ class DungeonScene extends Phaser.Scene {
     this.chestsOpened = 0;
     this.spawnTimer = 2.0;
     this.gameEnded = false;
+    this.requireBossKill = Boolean(mapData.requireBossKill);
+    this.bossDefeated = false;
     this.miasmaRadius = Math.hypot(WORLD_W, WORLD_H) * 0.55;
     this.miasmaTick = 0;
 
@@ -365,13 +368,30 @@ class DungeonScene extends Phaser.Scene {
     else if (currentMapId === 10) this.floorSprite.setTint(0xd8c8f0);
     this.floorSprite.setDepth(-100);
 
-    // Biome floor details: moss, mud, void chasms, rising lava, bridges
+    // Biome floor details: moss, ritual circles, boss throne
     const decoGfx = this.add.graphics().setDepth(-90);
-    if (currentMapId <= 2) {
-      decoGfx.fillStyle(0x991b1b, 0.38);
-      decoGfx.lineStyle(4, 0xfacc15, 0.45);
-      decoGfx.fillRoundedRect(17.2 * TILE, 12.2 * TILE, 5.6 * TILE, 5.6 * TILE, 14);
-      decoGfx.strokeRoundedRect(17.2 * TILE, 12.2 * TILE, 5.6 * TILE, 5.6 * TILE, 14);
+    for (const [rc, rr] of (mapData.ritualCircles || [])) {
+      const rp = tileCenter(rc, rr);
+      decoGfx.fillStyle(0x3b0764, 0.48).fillCircle(rp.x, rp.y, 118);
+      decoGfx.lineStyle(4, 0xc084fc, 0.85).strokeCircle(rp.x, rp.y, 114);
+      decoGfx.lineStyle(2.5, 0xe879f9, 0.7).strokeCircle(rp.x, rp.y, 76);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const nx = rp.x + Math.cos(a) * 95, ny = rp.y + Math.sin(a) * 95;
+        decoGfx.fillStyle(0xf0abfc, 0.9).fillCircle(nx, ny, 7);
+      }
+      this.add.pointlight(rp.x, rp.y, 0xa855f7, 210, 0.45, 0.06).setDepth(-88);
+    }
+    if (mapData.bossThrone) {
+      const bt = tileCenter(...mapData.bossThrone);
+      decoGfx.fillStyle(0x450a0a, 0.65).fillRoundedRect(bt.x - 140, bt.y - 24, 280, 120, 12);
+      decoGfx.lineStyle(3, 0xdc2626, 0.6).strokeRoundedRect(bt.x - 140, bt.y - 24, 280, 120, 12);
+      const tg = this.add.graphics().setDepth(bt.y - 2);
+      tg.fillStyle(0x27272a, 1).lineStyle(3, 0x090c12, 1).fillRoundedRect(bt.x - 36, bt.y - 28, 72, 56, 8).strokeRoundedRect(bt.x - 36, bt.y - 28, 72, 56, 8);
+      tg.fillStyle(0x991b1b, 1).fillRoundedRect(bt.x - 24, bt.y - 18, 48, 36, 4);
+      tg.fillStyle(0xe2e8f0, 1).fillCircle(bt.x, bt.y - 10, 11).strokeCircle(bt.x, bt.y - 10, 11);
+      tg.fillStyle(0xef4444, 1).fillCircle(bt.x - 4, bt.y - 11, 2.5).fillCircle(bt.x + 4, bt.y - 11, 2.5);
+      this.add.pointlight(bt.x, bt.y, 0xef4444, 160, 0.42, 0.06).setDepth(bt.y - 3);
     }
     for (const [c, r] of (mapData.moss || [])) {
       const mx = c * TILE + 20 + (c % 3) * 14;
@@ -558,6 +578,47 @@ class DungeonScene extends Phaser.Scene {
     for (const [type, c, r] of mapData.enemies) {
       const p = tileCenter(c, r);
       this.spawnEnemy(type, p.x, p.y);
+    }
+
+    for (const [c, r] of (mapData.barricades || [])) {
+      const p = tileCenter(c, r);
+      const g = this.add.graphics().setDepth(p.y);
+      g.fillStyle(0x000000, 0.4).fillEllipse(p.x, p.y + 18, 64, 16);
+      g.fillStyle(0x78350f, 1).lineStyle(3, 0x090c12, 1);
+      g.fillRoundedRect(p.x - 30, p.y - 8, 60, 16, 4).strokeRoundedRect(p.x - 30, p.y - 8, 60, 16, 4);
+      for (const sx of [-20, 0, 20]) {
+        g.fillStyle(0x92400e, 1).fillTriangle(p.x + sx - 7, p.y + 8, p.x + sx, p.y - 22, p.x + sx + 7, p.y + 8);
+        g.strokeTriangle(p.x + sx - 7, p.y + 8, p.x + sx, p.y - 22, p.x + sx + 7, p.y + 8);
+      }
+    }
+    for (const [c, r] of (mapData.beds || [])) {
+      const p = tileCenter(c, r);
+      const g = this.add.graphics().setDepth(p.y - 4);
+      g.fillStyle(0x000000, 0.4).fillRoundedRect(p.x - 24, p.y - 30, 52, 66, 6);
+      g.fillStyle(0x78350f, 1).lineStyle(3, 0x090c12, 1).fillRoundedRect(p.x - 22, p.y - 32, 44, 64, 5).strokeRoundedRect(p.x - 22, p.y - 32, 44, 64, 5);
+      g.fillStyle(0x991b1b, 1).fillRoundedRect(p.x - 17, p.y - 10, 34, 38, 3);
+      g.fillStyle(0xfef3c7, 1).fillRoundedRect(p.x - 14, p.y - 27, 28, 13, 3);
+    }
+    for (const [c, r] of (mapData.prisonBars || [])) {
+      const p = tileCenter(c, r);
+      const g = this.add.graphics().setDepth(p.y + 6);
+      g.fillStyle(0x334155, 1).lineStyle(2.5, 0x090c12, 1).fillRect(p.x - 44, p.y - 6, 88, 10).strokeRect(p.x - 44, p.y - 6, 88, 10);
+      for (let bx = -36; bx <= 36; bx += 18) {
+        g.fillStyle(0x94a3b8, 1).fillRect(p.x + bx - 3, p.y - 28, 6, 36).strokeRect(p.x + bx - 3, p.y - 28, 6, 36);
+      }
+    }
+    for (const [c, r] of (mapData.bookshelves || [])) {
+      const p = tileCenter(c, r);
+      const g = this.add.graphics().setDepth(p.y);
+      g.fillStyle(0x000000, 0.42).fillRect(p.x - 36, p.y + 18, 72, 12);
+      g.fillStyle(0x451a03, 1).lineStyle(3, 0x090c12, 1).fillRoundedRect(p.x - 34, p.y - 28, 68, 52, 4).strokeRoundedRect(p.x - 34, p.y - 28, 68, 52, 4);
+      const bookCols = [0xef4444, 0x3b82f6, 0xeab308, 0x22c55e, 0xa855f7, 0xf97316];
+      for (let row = 0; row < 2; row++) {
+        for (let i = 0; i < 6; i++) {
+          g.fillStyle(bookCols[(i + row * 2) % bookCols.length], 1);
+          g.fillRect(p.x - 28 + i * 9.5, p.y - 22 + row * 22, 7, 16);
+        }
+      }
     }
 
     this.bushes = (mapData.bushes || []).map(([c, r]) => {
@@ -840,30 +901,34 @@ class DungeonScene extends Phaser.Scene {
 
   spawnEnemy(type, x, y) {
     const cfg = ENEMY_CONFIG[type];
-    const shadow = this.add.ellipse(x, y + 18, type === "Ogre" ? 54 : 40, 14, 0x000000, 0.45).setDepth(y - 1);
-    const sp = this.add.sprite(x, y, `${type}__Idle__0`).setScale(cfg.scale).setOrigin(0.5, 0.58).setDepth(y);
-    sp.play(`${type}__Idle`);
-    const bw = type === "Ogre" ? 56 : 40;
-    const hpBg = this.add.rectangle(x, y - 46, bw, 6, 0x111827).setDepth(y + 10);
-    const hpFill = this.add.rectangle(x - bw / 2, y - 46, bw, 6, 0xef4444).setOrigin(0, 0.5).setDepth(y + 11);
-    const label = this.add.text(x, y - 56, type, { font: "11px sans-serif", color: "#cbd5e1", stroke: "#090c12", strokeThickness: 3 }).setOrigin(0.5).setDepth(y + 11);
+    const animType = cfg.sprite || type;
+    const shadow = this.add.ellipse(x, y + 18, cfg.isBoss ? 78 : (type === "Ogre" ? 54 : 40), cfg.isBoss ? 22 : 14, 0x000000, 0.5).setDepth(y - 1);
+    const sp = this.add.sprite(x, y, `${animType}__Idle__0`).setScale(cfg.scale).setOrigin(0.5, 0.58).setDepth(y);
+    if (cfg.tint) sp.setTint(cfg.tint);
+    sp.play(`${animType}__Idle`);
+    const bw = cfg.isBoss ? 92 : (type === "Ogre" ? 56 : 40);
+    const hpY = cfg.isBoss ? y - 72 : y - 46;
+    const hpBg = this.add.rectangle(x, hpY, bw, cfg.isBoss ? 9 : 6, 0x111827).setDepth(y + 10);
+    const hpFill = this.add.rectangle(x - bw / 2, hpY, bw, cfg.isBoss ? 9 : 6, cfg.isBoss ? 0xa855f7 : 0xef4444).setOrigin(0, 0.5).setDepth(y + 11);
+    const label = this.add.text(x, hpY - 12, cfg.label || type, { font: cfg.isBoss ? "bold 13px sans-serif" : "11px sans-serif", color: cfg.isBoss ? "#f5d0fe" : "#cbd5e1", stroke: "#090c12", strokeThickness: 3 }).setOrigin(0.5).setDepth(y + 11);
 
     this.enemies.push({
-      type, x, y, r: type === "Ogre" ? 30 : 22,
+      type, animType, x, y, r: cfg.isBoss ? 40 : (type === "Ogre" ? 30 : 22),
       hp: cfg.hp, maxHp: cfg.hp, speed: cfg.speed, dmg: cfg.dmg, range: cfg.range, gold: cfg.gold,
+      isBoss: Boolean(cfg.isBoss), baseTint: cfg.tint || null,
       attackCd: 0, flashTimer: 0, dead: false, lockedAnim: false, bw,
       sprite: sp, shadow, hpBg, hpFill, label,
     });
   }
 
   playOneShot(ent, animName) {
-    const key = `${ent.charName || ent.type}__${animName}`;
+    const key = `${ent.animType || ent.charName || ent.type}__${animName}`;
     if (!this.anims.exists(key)) return;
     ent.lockedAnim = true;
     ent.sprite.play(key);
     ent.sprite.once("animationcomplete", () => {
       ent.lockedAnim = false;
-      if (!ent.dead) ent.sprite.play(`${ent.charName || ent.type}__Idle`, true);
+      if (!ent.dead) ent.sprite.play(`${ent.animType || ent.charName || ent.type}__Idle`, true);
     });
   }
 
@@ -981,23 +1046,25 @@ class DungeonScene extends Phaser.Scene {
     if (e.hp <= 0) {
       e.hp = 0;
       e.dead = true;
+      if (e.isBoss) this.bossDefeated = true;
       e.hpBg.setVisible(false);
       e.hpFill.setVisible(false);
       e.label.setVisible(false);
-      e.sprite.play(`${e.type}__Dying`);
+      e.sprite.play(`${e.animType || e.type}__Dying`);
       this.kills++;
       this.gold += e.gold;
       this.addFloatingText(e.x, e.y - 60, `+${e.gold} Vàng`, "#34d399", 1.1);
       this.sparkEmitter.setParticleTint(0xef4444);
       this.sparkEmitter.emitParticleAt(e.x, e.y, 16);
 
-      if (this.kills >= 3 && !this.portal.active) {
+      const portalReady = this.requireBossKill ? this.bossDefeated : this.kills >= 3;
+      if (portalReady && !this.portal.active) {
         this.portal.active = true;
         this.portal.vfx.setVisible(true);
         this.portal.light.setVisible(true);
         this.portal.circle.setVisible(false);
         this.portal.label.setText("EXTRACTION PORTAL [F]").setColor("#a7f3d0");
-        showBanner("🌀 Cổng Dịch Chuyển đã mở ở Điện Phía Bắc!", 3500);
+        showBanner(this.requireBossKill ? "👑 Vua Xác Sống đã bị hạ! Cổng Thoát Hiểm đã mở!" : "🌀 Cổng Dịch Chuyển đã mở ở Điện Phía Bắc!", 3800);
       }
       this.time.delayedCall(1500, () => {
         e.sprite.destroy();
@@ -1070,14 +1137,14 @@ class DungeonScene extends Phaser.Scene {
 
       let hitAny = false;
       for (const cw of this.crackedWalls) {
-      if (!cw.broken && Math.hypot(cw.wx + TILE / 2 - tx, cw.wy + TILE / 2 - ty) <= rad + 48) {
-        cw.broken = true;
-        cw.gfx.destroy();
-        this.mapGrid[cw.r][cw.c] = 0;
-        this.spawnHitVfx(cw.wx + TILE / 2, cw.wy + TILE / 2, 70, 0xfbbf24);
-        showBanner("💥 Đã phá vỡ bức tường nứt bí mật!", 2000);
+        if (!cw.broken && Math.hypot(cw.wx + TILE / 2 - p.x, cw.wy + TILE / 2 - p.y) <= cfg.range + 48) {
+          cw.broken = true;
+          cw.gfx.destroy();
+          this.mapGrid[cw.r][cw.c] = 0;
+          this.spawnHitVfx(cw.wx + TILE / 2, cw.wy + TILE / 2, 70, 0xfbbf24);
+          showBanner("💥 Đã phá vỡ bức tường nứt bí mật!", 2000);
+        }
       }
-    }
     for (const e of this.enemies) {
         if (e.dead) continue;
         const dx = e.x - p.x, dy = e.y - p.y;
@@ -1303,8 +1370,8 @@ class DungeonScene extends Phaser.Scene {
     document.getElementById("gold-count").textContent = this.gold;
     document.getElementById("chest-count").textContent = this.chestsOpened;
     document.getElementById("portal-status").textContent = this.portal.active
-      ? "🌀 Cổng: ĐÃ MỞ (Phía Bắc)"
-      : `🌀 Cổng: Hạ ${Math.max(0, 3 - this.kills)} quái nữa`;
+      ? "🌀 Cổng: ĐÃ MỞ"
+      : (this.requireBossKill ? "👑 Cổng: Hạ Vua Xác Sống" : `🌀 Cổng: Hạ ${Math.max(0, 3 - this.kills)} quái nữa`);
   }
 
   update(time, delta) {
@@ -1482,20 +1549,14 @@ class DungeonScene extends Phaser.Scene {
     }
 
     // Update Enemies
-    for (const cw of this.crackedWalls) {
-      if (!cw.broken && Math.hypot(cw.wx + TILE / 2 - tx, cw.wy + TILE / 2 - ty) <= rad + 48) {
-        cw.broken = true;
-        cw.gfx.destroy();
-        this.mapGrid[cw.r][cw.c] = 0;
-        this.spawnHitVfx(cw.wx + TILE / 2, cw.wy + TILE / 2, 70, 0xfbbf24);
-        showBanner("💥 Đã phá vỡ bức tường nứt bí mật!", 2000);
-      }
-    }
     for (const e of this.enemies) {
       e.attackCd = Math.max(0, e.attackCd - dt);
       if (e.flashTimer > 0) {
         e.flashTimer = Math.max(0, e.flashTimer - dt);
-        if (e.flashTimer === 0) e.sprite.clearTint();
+        if (e.flashTimer === 0) {
+          if (e.baseTint) e.sprite.setTint(e.baseTint);
+          else e.sprite.clearTint();
+        }
       }
       if (e.dead) continue;
       const dx = p.x - e.x, dy = p.y - e.y;
@@ -1509,20 +1570,21 @@ class DungeonScene extends Phaser.Scene {
         e.x += (dx / dist) * e.speed * dt;
         e.y += (dy / dist) * e.speed * dt;
         this.resolveCircleWorld(e);
-        if (!e.lockedAnim) e.sprite.play(`${e.type}__Running`, true);
+        if (!e.lockedAnim) e.sprite.play(`${e.animType || e.type}__Running`, true);
       } else if (dist <= e.range && !this.gameEnded && e.attackCd <= 0) {
         e.attackCd = ENEMY_CONFIG[e.type].attackCd;
         this.playOneShot(e, "Slashing");
         this.damagePlayer(e.dmg);
       } else if (dist >= aggroDist && !e.lockedAnim) {
-        e.sprite.play(`${e.type}__Idle`, true);
+        e.sprite.play(`${e.animType || e.type}__Idle`, true);
       }
 
       e.sprite.setPosition(e.x, e.y).setDepth(e.y);
       e.shadow.setPosition(e.x, e.y + 18).setDepth(e.y - 1);
-      e.hpBg.setPosition(e.x, e.y - 46).setDepth(e.y + 10);
-      e.hpFill.setPosition(e.x - e.bw / 2, e.y - 46).setDisplaySize(e.bw * (e.hp / e.maxHp), 6).setDepth(e.y + 11);
-      e.label.setPosition(e.x, e.y - 56).setDepth(e.y + 11);
+      const hpY = e.isBoss ? e.y - 72 : e.y - 46;
+      e.hpBg.setPosition(e.x, hpY).setDepth(e.y + 10);
+      e.hpFill.setPosition(e.x - e.bw / 2, hpY).setDisplaySize(e.bw * (e.hp / e.maxHp), e.isBoss ? 9 : 6).setDepth(e.y + 11);
+      e.label.setPosition(e.x, hpY - 12).setDepth(e.y + 11);
     }
 
     // Projectiles
@@ -1547,16 +1609,7 @@ class DungeonScene extends Phaser.Scene {
         }
       }
       if (!remove) {
-        for (const cw of this.crackedWalls) {
-      if (!cw.broken && Math.hypot(cw.wx + TILE / 2 - tx, cw.wy + TILE / 2 - ty) <= rad + 48) {
-        cw.broken = true;
-        cw.gfx.destroy();
-        this.mapGrid[cw.r][cw.c] = 0;
-        this.spawnHitVfx(cw.wx + TILE / 2, cw.wy + TILE / 2, 70, 0xfbbf24);
-        showBanner("💥 Đã phá vỡ bức tường nứt bí mật!", 2000);
-      }
-    }
-    for (const e of this.enemies) {
+        for (const e of this.enemies) {
           if (e.dead || pr.hitSet.has(e)) continue;
           if (Math.hypot(e.x - pr.x, e.y - pr.y) <= e.r + 12) {
             pr.hitSet.add(e);
@@ -1642,15 +1695,6 @@ class DungeonScene extends Phaser.Scene {
       mCtx.beginPath();
       mCtx.arc((this.portal.x / WORLD_W) * minimapCanvas.width, (this.portal.y / WORLD_H) * minimapCanvas.height, 4, 0, Math.PI * 2);
       mCtx.fill();
-    }
-    for (const cw of this.crackedWalls) {
-      if (!cw.broken && Math.hypot(cw.wx + TILE / 2 - tx, cw.wy + TILE / 2 - ty) <= rad + 48) {
-        cw.broken = true;
-        cw.gfx.destroy();
-        this.mapGrid[cw.r][cw.c] = 0;
-        this.spawnHitVfx(cw.wx + TILE / 2, cw.wy + TILE / 2, 70, 0xfbbf24);
-        showBanner("💥 Đã phá vỡ bức tường nứt bí mật!", 2000);
-      }
     }
     for (const e of this.enemies) {
       if (e.dead) continue;
