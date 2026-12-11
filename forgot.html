@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quên mật khẩu — ROMANTIC DUNGEON</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-page="forgot">
+  <main class="auth-page">
+    <section class="auth-art-panel" aria-hidden="true">
+      <div class="auth-art-bg"></div>
+      <div class="auth-art-veil"></div>
+      <a href="index.html" class="auth-back-link">← Về trang chủ</a>
+
+      <div class="auth-art-showcase">
+        <img class="auth-art-sprite" src="assets/chars/Valkyrie_3.png" alt="" />
+        <p class="auth-art-quote">“Kho đồ An toàn của bạn luôn được niêm phong cẩn mật.”</p>
+        <p class="auth-art-caption">KHÔI PHỤC TÀI KHOẢN · ROMANTIC DUNGEON</p>
+      </div>
+    </section>
+
+    <section class="auth-form-panel">
+      <a href="index.html" class="auth-mobile-back">← Về trang chủ</a>
+
+      <div class="auth-card">
+        <h1 class="auth-card__title">Quên mật khẩu</h1>
+        <p class="auth-card__sub">Xác minh email đã đăng ký để tạo mật khẩu mới.</p>
+
+        <div id="forgotAlert" class="form-alert" role="alert" aria-live="polite" hidden></div>
+
+        <form id="forgotStep1" class="auth-form" novalidate>
+          <div class="field-group">
+            <label for="forgotEmail" class="field-label">Email đã đăng ký</label>
+            <input type="email" id="forgotEmail" class="field-input" placeholder="vd: kien@romanticdungeon.gg" required />
+            <p class="field-error" id="forgotEmailError" aria-live="polite"></p>
+          </div>
+          <button type="submit" class="btn-primary btn-full">Gửi mã khôi phục</button>
+          <p class="auth-footer-note">
+            <a href="login.html" class="link-btn">← Quay lại Đăng nhập</a>
+          </p>
+        </form>
+
+        <form id="forgotStep2" class="auth-form" novalidate hidden>
+          <p class="modal-desc" id="forgotCodeHint"></p>
+          <div class="field-group">
+            <label for="forgotCode" class="field-label">Mã khôi phục (6 chữ số)</label>
+            <input type="text" id="forgotCode" class="field-input" placeholder="Nhập 6 chữ số" maxlength="6" inputmode="numeric" required />
+            <p class="field-error" id="forgotCodeError" aria-live="polite"></p>
+          </div>
+          <div class="field-group">
+            <label for="forgotNewPassword" class="field-label">Mật khẩu mới</label>
+            <input type="password" id="forgotNewPassword" class="field-input" placeholder="≥ 8 ký tự, hoa, thường, số, ký tự đặc biệt" required />
+            <p class="field-error" id="forgotNewPasswordError" aria-live="polite"></p>
+          </div>
+          <button type="submit" class="btn-primary btn-full">Đặt lại mật khẩu</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script src="data.js"></script>
+  <script src="site.js"></script>
+</body>
+</html>

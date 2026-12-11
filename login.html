@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đăng nhập — ROMANTIC DUNGEON</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-page="login">
+  <div class="portal-flash-layer" aria-hidden="true"></div>
+
+  <main class="auth-page">
+    <!-- Left 55%: Atmospheric Art Panel -->
+    <section class="auth-art-panel" aria-hidden="true">
+      <div class="auth-art-bg"></div>
+      <div class="auth-art-veil"></div>
+      <a href="index.html" class="auth-back-link">← Về trang chủ</a>
+
+      <div class="auth-art-showcase">
+        <img class="auth-art-sprite" src="assets/chars/Valkyrie_1.png" alt="" />
+        <p class="auth-art-quote">“Ánh đuốc đã nhóm, Cổng Hư Không sắp mở đợt mới.”</p>
+        <p class="auth-art-caption">ROMANTIC DUNGEON · 2D EXTRACTION DUNGEON CRAWLER</p>
+      </div>
+    </section>
+
+    <!-- Right 45%: Dark Glass Login Form -->
+    <section class="auth-form-panel">
+      <a href="index.html" class="auth-mobile-back">← Về trang chủ</a>
+
+      <div class="auth-card">
+        <h1 class="auth-card__title">Chào mừng trở lại</h1>
+        <p class="auth-card__sub">Đăng nhập để vào Thị Trấn Hầm Ngục và mở Kho đồ An toàn.</p>
+
+        <div id="loginAlert" class="form-alert" role="alert" aria-live="polite" hidden></div>
+
+        <form id="loginForm" class="auth-form" novalidate>
+          <div class="field-group">
+            <label for="loginIdentifier" class="field-label">Tài khoản hoặc Email</label>
+            <input
+              type="text"
+              id="loginIdentifier"
+              name="identifier"
+              class="field-input"
+              placeholder="vd: kienthichkhach hoặc email@domain.com"
+              autocomplete="username"
+              required
+            />
+            <p class="field-error" id="loginIdentifierError" aria-live="polite"></p>
+          </div>
+
+          <div class="field-group">
+            <div class="field-label-row">
+              <label for="loginPassword" class="field-label">Mật khẩu</label>
+              <a href="forgot.html" class="link-btn">Quên mật khẩu?</a>
+            </div>
+            <div class="input-pw-wrap">
+              <input
+                type="password"
+                id="loginPassword"
+                name="password"
+                class="field-input"
+                placeholder="Nhập mật khẩu"
+                autocomplete="current-password"
+                required
+              />
+              <button type="button" class="eye-btn" data-toggle-password="loginPassword" aria-label="Hiện hoặc ẩn mật khẩu">Hiện</button>
+            </div>
+            <p class="field-error" id="loginPasswordError" aria-live="polite"></p>
+          </div>
+
+          <div class="form-row-between">
+            <label class="checkbox-label">
+              <input type="checkbox" id="loginRemember" name="remember" />
+              <span class="checkbox-box" aria-hidden="true"></span>
+              <span>Ghi nhớ đăng nhập</span>
+            </label>
+            <button type="button" id="fillDemoBtn" class="demo-btn">Tài khoản mẫu</button>
+          </div>
+
+          <button type="submit" id="loginSubmitBtn" class="btn-primary btn-full">
+            <span>ĐĂNG NHẬP</span>
+          </button>
+
+          <p class="auth-footer-note">
+            Chưa có tài khoản? <a href="register.html" class="link-btn">Đăng ký</a>
+          </p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script src="data.js"></script>
+  <script src="site.js"></script>
+</body>
+</html>

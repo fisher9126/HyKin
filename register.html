@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đăng ký — ROMANTIC DUNGEON</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-page="register">
+  <div class="portal-flash-layer" aria-hidden="true"></div>
+
+  <main class="auth-page">
+    <!-- Left 55%: Dynamic Class Art Panel -->
+    <section class="auth-art-panel" aria-hidden="true">
+      <div class="auth-art-bg"></div>
+      <div class="auth-art-veil"></div>
+      <a href="index.html" class="auth-back-link">← Về trang chủ</a>
+
+      <div class="auth-art-showcase">
+        <img id="regArtSprite" class="auth-art-sprite" src="assets/chars/Valkyrie_1.png" alt="" />
+        <p id="regArtQuote" class="auth-art-quote">“Khiên chưa vỡ, đồng đội chưa gục.”</p>
+        <p id="regArtCaption" class="auth-art-caption">Hộ Vệ Thép · Đỡ đòn (Tank) · Tuyến đầu</p>
+      </div>
+    </section>
+
+    <!-- Right 45%: 3-Step Registration Form -->
+    <section class="auth-form-panel">
+      <a href="index.html" class="auth-mobile-back">← Về trang chủ</a>
+
+      <div class="auth-card">
+        <h1 class="auth-card__title">Tạo nhân vật mới</h1>
+        <p class="auth-card__sub">Hoàn tất 3 bước để nhận 350 Vàng Hầm Ngục khởi đầu.</p>
+
+        <!-- 3-Step Progress Bar -->
+        <div class="reg-steps-bar" aria-label="Tiến trình đăng ký 3 bước">
+          <div class="reg-step-pill is-active" data-step-pill="1">1. Tài khoản</div>
+          <div class="reg-step-pill" data-step-pill="2">2. Nhân vật</div>
+          <div class="reg-step-pill" data-step-pill="3">3. Xác nhận</div>
+        </div>
+
+        <div id="registerAlert" class="form-alert" role="alert" aria-live="polite" hidden></div>
+
+        <form id="registerForm" class="auth-form" novalidate>
+          <!-- STEP 1: Account (Email, Password + Strength, Confirm) -->
+          <div id="regStep1" class="reg-step">
+            <div class="field-group">
+              <label for="regEmail" class="field-label">Email</label>
+              <input type="email" id="regEmail" name="email" class="field-input" placeholder="ban@example.com" autocomplete="email" required />
+              <p class="field-error" id="regEmailError" aria-live="polite"></p>
+            </div>
+
+            <div class="field-group">
+              <label for="regPassword" class="field-label">Mật khẩu</label>
+              <div class="input-pw-wrap">
+                <input type="password" id="regPassword" name="password" class="field-input" placeholder="≥ 8 ký tự, hoa, thường, số, ký tự đặc biệt" autocomplete="new-password" required />
+                <button type="button" class="eye-btn" data-toggle-password="regPassword">Hiện</button>
+              </div>
+              <div class="strength-box">
+                <div class="strength-bar">
+                  <span class="strength-seg" data-seg="1"></span>
+                  <span class="strength-seg" data-seg="2"></span>
+                  <span class="strength-seg" data-seg="3"></span>
+                  <span class="strength-seg" data-seg="4"></span>
+                </div>
+                <span class="strength-label" id="strengthLabel">Chưa nhập</span>
+              </div>
+              <p class="field-error" id="regPasswordError" aria-live="polite"></p>
+            </div>
+
+            <div class="field-group">
+              <label for="regConfirmPassword" class="field-label">Nhập lại mật khẩu</label>
+              <div class="input-pw-wrap">
+                <input type="password" id="regConfirmPassword" name="confirmPassword" class="field-input" placeholder="Nhập lại mật khẩu phía trên" autocomplete="new-password" required />
+                <button type="button" class="eye-btn" data-toggle-password="regConfirmPassword">Hiện</button>
+              </div>
+              <p class="field-error" id="regConfirmPasswordError" aria-live="polite"></p>
+            </div>
+
+            <button type="button" id="toStep2Btn" class="btn-primary btn-full">Tiếp tục (2/3)</button>
+          </div>
+
+          <!-- STEP 2: Character (Username, 5 Classes with Sprite, Standard / Hardcore) -->
+          <div id="regStep2" class="reg-step" hidden>
+            <div class="field-group">
+              <label for="regUsername" class="field-label">Tên nhân vật</label>
+              <input type="text" id="regUsername" name="username" class="field-input" placeholder="vd: Kien_Vanguard" autocomplete="username" maxlength="20" required />
+              <p class="field-error" id="regUsernameError" aria-live="polite"></p>
+            </div>
+
+            <div class="field-group">
+              <span class="field-label">Chọn 1 trong 5 lớp nhân vật</span>
+              <div class="class-pick-grid" id="regClassGrid"></div>
+            </div>
+
+            <div class="field-group">
+              <span class="field-label">Chế độ sinh tồn</span>
+              <div class="mode-grid">
+                <button type="button" class="mode-card is-selected" data-mode="standard">
+                  <strong>Tiêu chuẩn</strong>
+                  <span>Tử trận mất chiến lợi phẩm trong ván.</span>
+                </button>
+                <button type="button" class="mode-card mode-card--hardcore" data-mode="hardcore">
+                  <strong>Nghiệt ngã (Hardcore)</strong>
+                  <span>Mất cả trang bị mang từ Kho vào.</span>
+                </button>
+              </div>
+              <p id="hardcoreWarn" class="hardcore-warn" hidden>
+                Cảnh báo Hardcore: Khi tử trận trong hầm ngục, bạn sẽ mất toàn bộ trang bị đã mang theo!
+              </p>
+            </div>
+
+            <div class="step-actions">
+              <button type="button" id="backToStep1Btn" class="btn-outline">← Quay lại</button>
+              <button type="button" id="toStep3Btn" class="btn-primary">Tiếp tục (3/3)</button>
+            </div>
+          </div>
+
+          <!-- STEP 3: Confirm (DOB 13+, Policy/Privacy Checkbox, Summary, Submit) -->
+          <div id="regStep3" class="reg-step" hidden>
+            <div class="summary-box" id="regSummaryBox"></div>
+
+            <div class="field-group">
+              <label for="regDob" class="field-label">Ngày sinh (từ 13 tuổi trở lên)</label>
+              <input type="date" id="regDob" name="dob" class="field-input" required />
+              <p class="field-error" id="regDobError" aria-live="polite"></p>
+            </div>
+
+            <div class="field-group">
+              <label class="checkbox-label checkbox-label--top">
+                <input type="checkbox" id="regAgree" name="agreeTerms" required />
+                <span class="checkbox-box" aria-hidden="true"></span>
+                <span>
+                  Tôi đã đọc và đồng ý với
+                  <a href="policy.html" target="_blank" rel="noopener" class="link-btn">Chính sách &amp; Điều khoản</a>
+                  và
+                  <a href="privacy.html" target="_blank" rel="noopener" class="link-btn">Quyền riêng tư</a>.
+                </span>
+              </label>
+              <p class="field-error" id="regAgreeError" aria-live="polite"></p>
+            </div>
+
+            <div class="step-actions">
+              <button type="button" id="backToStep2Btn" class="btn-outline">← Quay lại</button>
+              <button type="submit" id="regSubmitBtn" class="btn-primary"><span>TẠO NHÂN VẬT</span></button>
+            </div>
+          </div>
+
+          <p class="auth-footer-note">
+            Đã có tài khoản? <a href="login.html" class="link-btn">Đăng nhập</a>
+          </p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script src="data.js"></script>
+  <script src="site.js"></script>
+</body>
+</html>

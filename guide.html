@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cẩm nang Hầm ngục — ROMANTIC DUNGEON</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="page-sub" data-page="guide">
+  <header class="site-header" id="siteHeader"></header>
+  <div class="mobile-drawer" id="mobileDrawer" hidden></div>
+
+  <div class="sub-shell sub-shell--wide">
+
+    <main class="sub-board">
+      <span class="modal-rivet tl" aria-hidden="true"></span>
+      <span class="modal-rivet tr" aria-hidden="true"></span>
+      <span class="modal-rivet bl" aria-hidden="true"></span>
+      <span class="modal-rivet br" aria-hidden="true"></span>
+
+      <div class="sub-title-block">
+        <span class="pixel-modal__tag">TÀI LIỆU MẠO HIỂM GIẢ · GDD CODEX</span>
+        <h1 class="sub-heading">CẨM NANG ROMANTIC DUNGEON</h1>
+        <p class="sub-intro">
+          Tổng hợp đầy đủ 5 Lớp nhân vật, 3 Bậc hầm ngục (Tầng 1–10), tỷ lệ rơi đồ 5 phẩm cấp và bảng cân bằng Solo / Duo / Squad.
+        </p>
+      </div>
+
+      <!-- SECTION 1: 5 CLASSES -->
+      <section class="guide-section">
+        <h2 class="guide-h2">I. 5 Lớp Nhân Vật &amp; Bộ Kỹ Năng</h2>
+        <div class="class-selector" id="classSelector" role="radiogroup" aria-label="Chọn lớp nhân vật"></div>
+        <div class="class-detail" id="classDetail"></div>
+      </section>
+
+      <!-- SECTION 2: 3 DUNGEON TIERS & LOOT RATES (Dynamic from data.js) -->
+      <section class="guide-section">
+        <h2 class="guide-h2">II. 3 Bậc Hầm Ngục (Tầng 1–10) &amp; Tỷ Lệ Rơi Đồ</h2>
+        <div class="tier-selector" id="tierSelector"></div>
+        <div class="tier-detail" id="tierDetail"></div>
+        <div class="scaling-table-wrap" style="margin-top:16px;">
+          <table class="scaling-table">
+            <thead>
+              <tr>
+                <th>Phẩm cấp trang bị</th>
+                <th>Tầng 1 – 3 (Sơ cấp)</th>
+                <th>Tầng 4 – 7 (Trung cấp)</th>
+                <th>Tầng 8 – 10 (Cao cấp)</th>
+              </tr>
+            </thead>
+            <tbody id="guideDropRatesBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SECTION 3: SOLO / DUO / SQUAD SCALING TABLE (Dynamic from data.js) -->
+      <section class="guide-section">
+        <h2 class="guide-h2">III. Bảng Cân Bằng Tổ Đội (Solo / Duo / Squad)</h2>
+        <div class="scaling-table-wrap">
+          <table class="scaling-table">
+            <thead>
+              <tr>
+                <th>Tiêu chí cân bằng</th>
+                <th>Solo (1 người)</th>
+                <th>Duo (2 người)</th>
+                <th>Squad (3–4 người)</th>
+              </tr>
+            </thead>
+            <tbody id="guidePartyBalanceBody"></tbody>
+          </table>
+        </div>
+        <p class="guide-note">
+          Lưu ý: Sau khi hạ Boss tầng, tổ đội có thể chọn <strong>Rút lui an toàn</strong> hoặc kích hoạt <strong>Cơ chế Lòng tham</strong> tiến xuống tầng sâu hơn (+35% tỷ lệ rơi đồ Cam &amp; Đỏ, không hồi bình máu). Nhà Đấu Giá P2P thu phí sàn <strong>8% Vàng Hầm Ngục</strong>.
+        </p>
+      </section>
+
+      <div class="sub-bottom-bar">
+        <a href="index.html" class="back-btn">← Về trang chủ</a>
+        <a href="policy.html" class="pixel-link">Xem Chính sách &amp; Điều khoản →</a>
+      </div>
+    </main>
+
+  </div>
+
+  <footer class="site-footer" id="siteFooter"></footer>
+
+  <script src="data.js"></script>
+  <script src="site.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

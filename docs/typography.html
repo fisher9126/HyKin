@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Typography Specimen — ROMANTIC DUNGEON</title>
+  <link rel="stylesheet" href="../fonts.css" />
+  <link rel="stylesheet" href="../styles.css" />
+  <style>
+    body { background: #0b0d12; color: #e6edf3; padding: 36px 24px 64px; font-family: 'Be Vietnam Pro', sans-serif; }
+    .font-pixel { font-family: 'VT323', monospace !important; }
+    .spec-wrap { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+    .spec-card { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 24px; }
+    .spec-card h2 { font-family: var(--font-serif); font-size: var(--fs-lg); color: #fbbf24; margin: 0 0 12px; }
+    .spec-meta { font-size: var(--fs-xs); color: #9ca3af; margin: 0 0 16px; }
+    .vn-test { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 14px 18px; margin-bottom: 12px; }
+    .scale-row { display: grid; grid-template-columns: 120px 80px 1fr; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .tab-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .tab-box { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 12px; font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <main class="spec-wrap">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+      <div>
+        <h1 style="font-family:var(--font-serif);font-size:var(--fs-xl);margin:0;color:#fbbf24;">Hệ Thống Chữ — ROMANTIC DUNGEON (P1)</h1>
+        <p style="margin:6px 0 0;color:#9ca3af;font-size:var(--fs-sm);">3 font OFL lưu cục bộ trong <code>assets/fonts/</code> · 0 kết nối CDN ngoài · Đủ dấu tiếng Việt.</p>
+      </div>
+      <a href="../index.html" class="btn-outline" style="padding:8px 14px;border-radius:8px;text-decoration:none;color:#e6edf3;border:1px solid #30363d;">← Về trang chủ</a>
+    </div>
+
+    <section class="spec-card">
+      <h2>1. Font Tiêu đề &amp; Logo — Playfair Display (OFL, 700 &amp; 900)</h2>
+      <p class="spec-meta">Thay thế Cinzel vì Cinzel thiếu dấu tiếng Việt nâng cao (ắ ằ ẳ ẵ ặ ơ ư). Playfair Display có bộ glyph tiếng Việt hoàn chỉnh.</p>
+      <div class="vn-test" style="font-family:var(--font-serif);font-weight:900;font-size:var(--fs-xl);">
+        Tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư ữ ỹ Đ — ROMANTIC DUNGEON
+      </div>
+    </section>
+
+    <section class="spec-card">
+      <h2>2. Font Pixel cho HUD &amp; Số liệu — VT323 (OFL, 400)</h2>
+      <p class="spec-meta">Kiểm chứng đủ dấu tiếng Việt (Pixelify Sans &amp; Silkscreen bị loại do thiếu dấu). Chỉ dùng bội số nguyên 16px / 20px / 24px / 32px để giữ nét sắc.</p>
+      <div class="vn-test font-pixel" style="font-size:24px;color:#fbbf24;">
+        Tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư ữ ỹ Đ · VÀNG 12,480 · CỔNG 03:42
+      </div>
+      <div class="vn-test font-pixel" style="font-size:32px;color:#a855f7;">
+        TẦNG 8–10 · THẦN THOẠI · +35% LÒNG THAM
+      </div>
+    </section>
+
+    <section class="spec-card">
+      <h2>3. Font Nội dung — Be Vietnam Pro (OFL, 400 / 600 / 700)</h2>
+      <p class="spec-meta">Thiết kế chuyên biệt cho tiếng Việt, độ đọc cao trên nền tối #0b0d12 / #161b22 (WCAG AA).</p>
+      <div class="vn-test" style="font-family:var(--font-sans);font-size:var(--fs-md);font-weight:400;">
+        Tiếng Việt: ắ ằ ẳ ẵ ặ ơ ư ữ ỹ Đ — Săn báu vật. Mở cổng. Sống sót trở về.
+      </div>
+      <div class="vn-test" style="font-family:var(--font-sans);font-size:var(--fs-md);font-weight:700;">
+        Tiếng Việt (Đậm 700): ắ ằ ẳ ẵ ặ ơ ư ữ ỹ Đ — Phí sàn Nhà Đấu Giá 8%
+      </div>
+    </section>
+
+    <section class="spec-card">
+      <h2>4. Thang cỡ chữ cố định (--fs-xs → --fs-hero)</h2>
+      <div class="scale-row"><code>--fs-xs</code><span>12px</span><span style="font-size:var(--fs-xs);">Chú thích nhỏ · Phí sàn 8% · Tỷ lệ rơi đồ</span></div>
+      <div class="scale-row"><code>--fs-sm</code><span>14px</span><span style="font-size:var(--fs-sm);">Nhãn HUD &amp; mô tả vật phẩm</span></div>
+      <div class="scale-row"><code>--fs-md</code><span>16px</span><span style="font-size:var(--fs-md);">Nội dung chính &amp; khung thoại NPC</span></div>
+      <div class="scale-row"><code>--fs-lg</code><span>20px</span><span style="font-size:var(--fs-lg);font-weight:700;">Tiêu đề thẻ &amp; modal công trình</span></div>
+      <div class="scale-row"><code>--fs-xl</code><span>28px</span><span style="font-size:var(--fs-xl);font-family:var(--font-serif);font-weight:900;">Tiêu đề khu vực lớn</span></div>
+      <div class="scale-row"><code>--fs-hero</code><span>56px</span><span style="font-size:var(--fs-hero);font-family:var(--font-serif);font-weight:900;line-height:1.05;color:#fbbf24;">ROMANTIC</span></div>
+    </section>
+
+    <section class="spec-card">
+      <h2>5. Số thẳng cột (font-variant-numeric: tabular-nums)</h2>
+      <div class="tab-grid">
+        <div class="tab-box">
+          <div style="color:#9ca3af;font-size:12px;">VÀNG HẦM NGỤC</div>
+          <div style="font-size:20px;font-weight:700;color:#fbbf24;">00,480<br/>01,111<br/>98,888</div>
+        </div>
+        <div class="tab-box">
+          <div style="color:#9ca3af;font-size:12px;">ĐỒNG HỒ CỔNG (VT323)</div>
+          <div class="font-pixel" style="font-size:24px;color:#a855f7;">04:59<br/>01:11<br/>00:08</div>
+        </div>
+        <div class="tab-box">
+          <div style="color:#9ca3af;font-size:12px;">SO SÁNH ITEM POWER</div>
+          <div style="font-size:20px;font-weight:700;"><span style="color:#22c55e;">▲ +118</span><br/><span style="color:#ef4444;">▼ -042</span><br/><span style="color:#e6edf3;">= 0240</span></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

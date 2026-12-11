@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đang tiến vào Hầm Ngục — ROMANTIC DUNGEON</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .loading-page {
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background:
+        radial-gradient(circle at 50% 25%, rgba(123, 77, 255, 0.22), transparent 55%),
+        linear-gradient(180deg, #0b0d12 0%, #10131c 100%);
+    }
+    .loader-box {
+      width: 100%;
+      max-width: 520px;
+      background: rgba(22, 27, 34, 0.94);
+      border: 1.5px solid rgba(251, 191, 36, 0.35);
+      border-radius: 16px;
+      padding: 28px 28px 24px;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.78);
+      text-align: center;
+    }
+    .loader-hero {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      text-align: left;
+      padding: 14px;
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 12px;
+      margin-bottom: 18px;
+    }
+    .loader-sprite {
+      width: 72px;
+      height: 72px;
+      object-fit: contain;
+      flex-shrink: 0;
+      filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.6));
+    }
+    .loader-tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(123, 77, 255, 0.2);
+      border: 1px solid rgba(168, 85, 247, 0.45);
+      color: #d8b4fe;
+      margin-bottom: 6px;
+    }
+    .loader-box h1 {
+      font-family: var(--font-serif);
+      font-size: 22px;
+      margin: 0 0 4px;
+      color: #fbbf24;
+    }
+    .loader-meta {
+      margin: 0;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+    .loader-buffs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .loader-buff-pill {
+      font-size: 11.5px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      color: #86efac;
+    }
+    .progress-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      color: #9ca3af;
+      margin-bottom: 6px;
+    }
+    .progress-head strong {
+      font-family: var(--font-pixel);
+      font-size: 20px;
+      color: #fbbf24;
+    }
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+    .progress-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #7b4dff, #f0b429, #f97316);
+      transition: width 0.18s ease-out;
+    }
+    .loader-tip {
+      font-size: 13px;
+      color: #cbd5e1;
+      background: rgba(123, 77, 255, 0.08);
+      border: 1px solid rgba(123, 77, 255, 0.24);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin: 0 0 18px;
+      line-height: 1.5;
+    }
+    .loader-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+    }
+    .loader-actions a {
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body class="loading-page">
+  <main class="loader-box">
+    <span class="loader-tag">CỔNG HƯ KHÔNG ĐÃ MỞ · HYKIN BRIDGE</span>
+    <h1>Đang Khởi Tạo Hầm Ngục</h1>
+
+    <div class="loader-hero">
+      <img id="loaderSprite" class="loader-sprite" src="assets/chars/Valkyrie_1.png" alt="Nhân vật ra trận" width="72" height="72" />
+      <div>
+        <p class="loader-meta" id="runSummary">Đang khởi tạo bản đồ Bậc Sơ cấp (Tầng 1–3) · Solo</p>
+        <div class="loader-buffs" id="loaderBuffs"></div>
+      </div>
+    </div>
+
+    <div class="progress-head">
+      <span id="loadPhaseText">Đang sinh phòng ngẫu nhiên &amp; đặt bẫy...</span>
+      <strong id="loadPct" class="num-tabular">0%</strong>
+    </div>
+    <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="loadBarWrap">
+      <div class="progress-fill" id="loadFill"></div>
+    </div>
+
+    <p class="loader-tip" id="loaderTip"></p>
+
+    <div class="loader-actions">
+      <a href="dungeon.html" class="btn-primary btn-sm-nav">Vào Hầm Ngục Chiến Đấu →</a>
+      <a href="hub.html?return=extract" class="btn-outline btn-sm-nav">Mô phỏng Rút lui</a>
+      <a href="hub.html?return=wipe" class="btn-outline btn-sm-nav">Mô phỏng Tử trận</a>
+      <a href="hub.html" class="btn-outline btn-sm-nav">← Về Thị Trấn</a>
+    </div>
+  </main>
+
+  <script src="data.js"></script>
+  <script>
+    (function () {
+      const DATA = window.RD_DATA || {};
+      const tips = [
+        'Mẹo GDD: Rương kho báu có 8% là Rương Giả (Mimic) — hãy đánh thử từ xa trước khi mở!',
+        'Mẹo GDD: Sau khi hạ Boss tầng, chọn Tiến sâu hơn (Lòng tham) để tăng +35% tỷ lệ rơi đồ Cam & Đỏ.',
+        'Mẹo GDD: Ở Bậc Trung cấp (Tầng 4–7), vòng bo Khí Độc Miasma bắt đầu co lại từ phút thứ 8.',
+        'Mẹo GDD: Nhà Đấu Giá tại Thị Trấn thu phí sàn 8% — tháo dỡ đồ thừa tại Lò Rèn để lấy Phôi Thép.'
+      ];
+      document.getElementById('loaderTip').textContent = tips[Math.floor(Math.random() * tips.length)];
+
+      try {
+        const raw = sessionStorage.getItem('rd_next_run');
+        if (raw) {
+          const run = JSON.parse(raw);
+          const vis = (DATA.CLASS_VISUALS && DATA.CLASS_VISUALS[run.starterClass]) || null;
+          const tierObj = (DATA.PORTAL_TIERS || []).find((t) => t.id === run.tier);
+          if (vis) document.getElementById('loaderSprite').src = vis.sprite;
+          document.getElementById('runSummary').textContent =
+            `${run.username} · ${vis ? vis.gddClass : (run.starterClass || 'Hộ Vệ Thép')} · ${tierObj ? tierObj.name : 'Bậc Sơ cấp (Tầng 1–3)'} · ${run.party || 'Solo'}`;
+        }
+        const hubRaw = localStorage.getItem('rd_hub_state_v2');
+        if (hubRaw && DATA.TAVERN_MENU) {
+          const hs = JSON.parse(hubRaw);
+          const pills = [];
+          const food = DATA.TAVERN_MENU.food.find((f) => f.id === hs.activeFood);
+          const drink = DATA.TAVERN_MENU.drink.find((d) => d.id === hs.activeDrink);
+          if (food) pills.push(`<span class="loader-buff-pill">${food.name}</span>`);
+          if (drink) pills.push(`<span class="loader-buff-pill">${drink.name}</span>`);
+          if (pills.length) document.getElementById('loaderBuffs').innerHTML = pills.join('');
+        }
+      } catch {}
+
+      const fill = document.getElementById('loadFill');
+      const pctEl = document.getElementById('loadPct');
+      const phaseEl = document.getElementById('loadPhaseText');
+      const wrap = document.getElementById('loadBarWrap');
+      const phases = [
+        [28, 'Đang dựng hành lang & sương mù Fog of War...'],
+        [62, 'Đang bố trí rương ẩn, tường ảo & bãi quái Tinh anh...'],
+        [88, 'Đang đồng bộ tổ đội & mở Cổng Dịch Chuyển...'],
+        [100, 'Sẵn sàng chiến đấu! (Chọn mô phỏng bên dưới để kiểm thử vòng lặp)']
+      ];
+      let pct = 0;
+      const timer = setInterval(() => {
+        pct = Math.min(100, pct + 8 + Math.floor(Math.random() * 10));
+        fill.style.width = `${pct}%`;
+        pctEl.textContent = `${pct}%`;
+        wrap.setAttribute('aria-valuenow', String(pct));
+        const ph = phases.find((p) => pct <= p[0]) || phases[phases.length - 1];
+        phaseEl.textContent = ph[1];
+        if (pct >= 100) clearInterval(timer);
+      }, 160);
+    })();
+  </script>
+</body>
+</html>
