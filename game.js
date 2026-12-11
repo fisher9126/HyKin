@@ -1,6 +1,6 @@
 const TILE = 96;
-const MAP_COLS = 40;
-const MAP_ROWS = 30;
+const MAP_COLS = 44;
+const MAP_ROWS = 34;
 const WORLD_W = MAP_COLS * TILE;
 const WORLD_H = MAP_ROWS * TILE;
 const CAMERA_ZOOM = 0.82;
@@ -31,7 +31,7 @@ const ENEMY_CONFIG = {
   Goblin: { hp: 55, speed: 160, dmg: 10, range: 58, scale: 0.16, attackCd: 1.0, evasion: 0.15 },
   Orc: { hp: 105, speed: 130, dmg: 18, range: 68, scale: 0.19, attackCd: 1.25, evasion: 0.08 },
   Ogre: { hp: 230, speed: 100, dmg: 30, range: 82, scale: 0.25, attackCd: 1.6, evasion: 0.04 },
-  BossLich: { hp: 340, speed: 112, dmg: 24, range: 96, scale: 0.34, attackCd: 1.35, evasion: 0.05, sprite: "Ogre", tint: 0xc084fc, label: "👑 Chúa Tể Hầm Ngục", isBoss: true },
+  BossLich: { hp: 340, speed: 112, dmg: 24, range: 96, scale: 0.34, attackCd: 1.35, evasion: 0.05, sprite: "Ogre", tint: 0xc084fc, label: "👑 Vua Xác Sống", isBoss: true },
 };
 
 let selectedCharGlobal = "Valkyrie_1";
@@ -67,11 +67,8 @@ function cleanChromaCanvas(img, trimPx = 0) {
     const maxRB = Math.max(r, b);
     const greenness = g - maxRB;
     if (greenness > 14) {
-      if (d[i + 3] < 220 || greenness > 42) {
-        d[i + 3] = 0;
-      } else {
-        d[i + 1] = maxRB;
-      }
+      if (d[i + 3] < 220 || greenness > 42) d[i + 3] = 0;
+      else d[i + 1] = maxRB;
     }
   }
   ctx.putImageData(id, 0, 0);
@@ -87,32 +84,47 @@ const FLOOR_FILES = [
   "01_tiles_walls_doors/05_gach_dat_vun",
   "01_tiles_walls_doors/06_gach_hoa_van",
   "01_tiles_walls_doors/08_gach_song_sat",
+  "01_tiles_walls_doors/09_gach_vien_mep",
 ];
 
 const EXTRA_ASSETS = [
   "01_tiles_walls_doors/10_tuong_thang_ngang",
   "01_tiles_walls_doors/11_tuong_thang_doc",
-  "01_tiles_walls_doors/33_tuong_nut_loi_an",
+  "01_tiles_walls_doors/12_goc_tuong_ngoai",
+  "01_tiles_walls_doors/13_goc_tuong_trong",
+  "01_tiles_walls_doors/14_tuong_nga_ba",
+  "01_tiles_walls_doors/15_tuong_nga_tu",
+  "01_tiles_walls_doors/17_dinh_tuong_da",
+  "01_tiles_walls_doors/18_tuong_nut_vo",
   "01_tiles_walls_doors/19_dong_gach_do_nat",
   "01_tiles_walls_doors/20_cot_da_tron",
   "01_tiles_walls_doors/22_cot_da_hoa_van",
+  "01_tiles_walls_doors/27_cua_go_nho",
+  "01_tiles_walls_doors/28_cua_go_gia_co_sat",
+  "01_tiles_walls_doors/30_cong_sat_boss_dau_lau",
+  "01_tiles_walls_doors/33_tuong_nut_loi_an",
+  "01_tiles_walls_doors/34_hang_dong_thung_tuong",
   "02_props_loot_crypt_prison/01_duoc_gan_tuong_1",
   "02_props_loot_crypt_prison/03_gia_nen_da",
   "02_props_loot_crypt_prison/04_lu_huong_khoi",
   "02_props_loot_crypt_prison/05_lo_than_san",
+  "02_props_loot_crypt_prison/07_nen_da_nho",
   "02_props_loot_crypt_prison/09_ruong_go",
   "02_props_loot_crypt_prison/10_ruong_sat",
   "02_props_loot_crypt_prison/11_ruong_khoa_dau_lau",
   "02_props_loot_crypt_prison/12_ruong_kho_bau_vang",
+  "02_props_loot_crypt_prison/13_hom_go_nho",
   "02_props_loot_crypt_prison/14_thung_go_tron",
   "02_props_loot_crypt_prison/16_bao_tai",
   "02_props_loot_crypt_prison/17_dong_tien_vang",
   "02_props_loot_crypt_prison/18_vai_gom_co",
+  "02_props_loot_crypt_prison/19_binh_gom_vo",
   "02_props_loot_crypt_prison/20_quan_tai_da_kin",
   "02_props_loot_crypt_prison/21_quan_tai_mo_bo_xuong",
   "02_props_loot_crypt_prison/22_bia_mo_da_co",
   "02_props_loot_crypt_prison/23_dong_xuong_kho",
   "02_props_loot_crypt_prison/24_dong_hop_so",
+  "02_props_loot_crypt_prison/25_hoc_tuong_hai_cot",
   "02_props_loot_crypt_prison/26_buc_tho_da",
   "02_props_loot_crypt_prison/28_xich_sat_treo_tuong",
   "02_props_loot_crypt_prison/29_song_sat_nha_tu",
@@ -123,6 +135,7 @@ const EXTRA_ASSETS = [
   "02_props_loot_crypt_prison/35_dong_rom_kho",
   "03_traps_mechanisms_portals/01_bay_chong_san_thu",
   "03_traps_mechanisms_portals/02_bay_chong_dam_mau",
+  "03_traps_mechanisms_portals/09_can_gat_san",
   "03_traps_mechanisms_portals/18_tram_dich_chuyen_waypoint",
   "03_traps_mechanisms_portals/20_cong_thoat_hiem_extraction",
   "03_traps_mechanisms_portals/23_dai_phun_nuoc_hoi_phuc",
@@ -160,7 +173,6 @@ class DungeonScene extends Phaser.Scene {
   }
 
   prepareAssetsAndCharacters() {
-    // 1. Procedural spark texture for hit VFX
     const sparkC = document.createElement("canvas");
     sparkC.width = 24; sparkC.height = 24;
     const sCtx = sparkC.getContext("2d");
@@ -172,7 +184,18 @@ class DungeonScene extends Phaser.Scene {
     sCtx.fillRect(0, 0, 24, 24);
     this.textures.addCanvas("spark", sparkC);
 
-    // 2. Defringe green chroma edge from all map1_assets
+    // Soft light radial texture for ambient lighting cutout
+    const lightC = document.createElement("canvas");
+    lightC.width = 256; lightC.height = 256;
+    const lCtx = lightC.getContext("2d");
+    const lg = lCtx.createRadialGradient(128, 128, 14, 128, 128, 128);
+    lg.addColorStop(0, "rgba(255,255,255,1)");
+    lg.addColorStop(0.6, "rgba(255,255,255,0.5)");
+    lg.addColorStop(1, "rgba(255,255,255,0)");
+    lCtx.fillStyle = lg;
+    lCtx.fillRect(0, 0, 256, 256);
+    this.textures.addCanvas("light_mask", lightC);
+
     for (const p of FLOOR_FILES) {
       const img = this.textures.get(`raw__${p}`).getSourceImage();
       this.textures.addCanvas(p, cleanChromaCanvas(img, 3));
@@ -182,7 +205,6 @@ class DungeonScene extends Phaser.Scene {
       this.textures.addCanvas(p, cleanChromaCanvas(img, 0));
     }
 
-    // 3. Queue character animations
     const manifest = this.cache.json.get("manifest");
     for (const [charName, anims] of Object.entries(manifest)) {
       for (const animName of USED_ANIMS) {
@@ -235,63 +257,89 @@ class DungeonScene extends Phaser.Scene {
     this.globalTime = 0;
     this.kills = 0;
     this.bossDefeated = false;
+    this.trapsDisabled = false;
     this.gameEnded = false;
 
-    // 1. Bake Clean Varied Floor Layer
+    // Layer 0 & 1: Void & Clean Varied Floor (70% regular, 15% cracked, 10% moss, 5% dirt/blood, border trim & central carpet)
     this.buildFloorLayer(mapData);
 
-    // 2. Bake Walls & Crisp Corners using 10_tuong_thang_ngang & 11_tuong_thang_doc
-    this.buildWalls();
+    // Layer 3 & 5: Walls, Corners (12/13), & South Overhangs (17_dinh_tuong_da)
+    this.buildWallsAndOverhangs();
 
-    // 3. Breakable Cracked Walls (tile = 6)
+    // Layer 3: Doors & Gates (27, 28, 30)
+    for (const [key, c, r] of (mapData.doors || [])) {
+      const p = tileCenter(c, r);
+      const sp = this.add.image(p.x, p.y, key).setDepth(r * TILE + 6);
+      sp.setDisplaySize(TILE * 1.15, TILE * 1.15 * (sp.height / sp.width));
+    }
+
+    // Layer 3: Breakable Cracked Walls (33 -> 34 on break)
     this.crackedWalls = [];
     for (let r = 0; r < MAP_ROWS; r++) {
       for (let c = 0; c < MAP_COLS; c++) {
         if (this.mapGrid[r][c] === 6) {
           const sp = this.add.image(c * TILE + TILE / 2, r * TILE + TILE / 2, "01_tiles_walls_doors/33_tuong_nut_loi_an")
             .setDisplaySize(TILE, TILE).setDepth(r * TILE + 8);
-          this.crackedWalls.push({ r, c, wx: c * TILE, wy: r * TILE, gfx: sp, broken: false });
+          this.crackedWalls.push({ r, c, wx: c * TILE, wy: r * TILE, sp, broken: false });
         }
       }
     }
 
-    // 4. Traps
+    // Layer 2: Traps (Trigger Colliders - do not block walking)
     this.traps = (mapData.traps || []).map(([c, r], idx) => {
       const sp = this.add.image(c * TILE + TILE / 2, r * TILE + TILE / 2, "03_traps_mechanisms_portals/01_bay_chong_san_thu")
         .setDisplaySize(TILE - 10, TILE - 10).setDepth(-60);
-      return { x: c * TILE + 8, y: r * TILE + 8, w: TILE - 16, h: TILE - 16, phase: (idx * 0.85) % 3.6, sp };
+      return { x: c * TILE + 10, y: r * TILE + 10, w: TILE - 20, h: TILE - 20, phase: (idx * 0.65) % 3.6, sp };
     });
 
-    // 5. Props (Barricades, Pillars, Coffins, Prison Bars, Altars, Loot Decor)
-    for (const [key, c, r] of (mapData.props || [])) {
-      const p = tileCenter(c, r);
-      const sp = this.add.image(p.x, p.y, key).setDepth(p.y - 2);
-      let targetH = 74;
-      if (key.includes("cot_da")) targetH = 92;
-      else if (key.includes("song_sat") || key.includes("cui_sat")) targetH = 84;
-      else if (key.includes("quan_tai") || key.includes("buc_tho") || key.includes("dai_phun")) targetH = 82;
-      sp.setDisplaySize(targetH * (sp.width / sp.height), targetH);
+    // Lever to disable traps at end of Spike Corridor
+    this.lever = null;
+    if (mapData.lever) {
+      const lp = tileCenter(...mapData.lever);
+      const lSp = this.add.image(lp.x, lp.y, "03_traps_mechanisms_portals/09_can_gat_san").setDepth(lp.y);
+      lSp.setDisplaySize(64 * (lSp.width / lSp.height), 64);
+      const lTxt = this.add.text(lp.x, lp.y - 40, "Tắt bẫy [F]", {
+        font: "bold 12px sans-serif", color: "#fde047", stroke: "#090c12", strokeThickness: 4,
+      }).setOrigin(0.5).setDepth(lp.y + 5);
+      this.lever = { x: lp.x, y: lp.y, sp: lSp, label: lTxt, pulled: false };
     }
 
-    // 6. Ambient Braziers, Candles, Censers & Wall Torches
-    this.lightsList = [];
+    // Layer 4: Props with Y-Sorting & 1/3 Base Colliders for 2.5D depth
+    this.propColliders = [];
+    for (const [key, c, r] of (mapData.props || [])) {
+      const p = tileCenter(c, r);
+      const sp = this.add.image(p.x, p.y, key).setDepth(p.y);
+      let targetH = 74;
+      if (key.includes("cot_da")) targetH = 96;
+      else if (key.includes("song_sat") || key.includes("cui_sat")) targetH = 84;
+      else if (key.includes("quan_tai") || key.includes("buc_tho") || key.includes("dai_phun")) targetH = 84;
+      sp.setDisplaySize(targetH * (sp.width / sp.height), targetH);
+
+      // 1/3 lower base collider for tall obstacles (pillars, coffins, altars, fountains)
+      if (key.includes("cot_da") || key.includes("quan_tai") || key.includes("buc_tho") || key.includes("dai_phun")) {
+        this.propColliders.push({ x: p.x, y: p.y + 18, r: 22 });
+      }
+    }
+
+    // Layer 6: Lights (Ambient glow + PointLights)
+    this.lightSources = [];
     for (const [name, c, r] of (mapData.lights || [])) {
       const p = tileCenter(c, r);
       const sp = this.add.image(p.x, p.y, `02_props_loot_crypt_prison/${name}`).setDepth(p.y);
       sp.setDisplaySize(72 * (sp.width / sp.height), 72);
-      const pl = this.add.pointlight(p.x, p.y - 6, 0xfb923c, 155, 0.36, 0.06).setDepth(p.y - 1);
-      this.lightsList.push(pl);
+      this.add.pointlight(p.x, p.y - 6, 0xfb923c, 165, 0.42, 0.06).setDepth(p.y - 1);
+      this.lightSources.push({ x: p.x, y: p.y, radius: 340 });
     }
     for (const [c, r] of (mapData.wallTorches || [])) {
       const tx = c * TILE + TILE / 2;
       const ty = r * TILE + TILE * 0.65;
       const sp = this.add.image(tx, ty, "02_props_loot_crypt_prison/01_duoc_gan_tuong_1").setDepth(r * TILE + 14);
       sp.setDisplaySize(54 * (sp.width / sp.height), 54);
-      const pl = this.add.pointlight(tx, ty + 18, 0xfbbf24, 130, 0.30, 0.07).setDepth(r * TILE + 10);
-      this.lightsList.push(pl);
+      this.add.pointlight(tx, ty + 18, 0xfbbf24, 145, 0.36, 0.07).setDepth(r * TILE + 10);
+      this.lightSources.push({ x: tx, y: ty + 24, radius: 300 });
     }
 
-    // 7. Chests
+    // Chests
     const CHEST_META = {
       1: { key: "02_props_loot_crypt_prison/09_ruong_go", label: "Rương Gỗ [F]", color: "#d6a87c" },
       2: { key: "02_props_loot_crypt_prison/10_ruong_sat", label: "Rương Sắt [F]", color: "#cbd5e1" },
@@ -307,21 +355,23 @@ class DungeonScene extends Phaser.Scene {
       const label = this.add.text(pos.x, pos.y - 44, tm.label, {
         font: "bold 12px sans-serif", color: tm.color, stroke: "#090c12", strokeThickness: 4,
       }).setOrigin(0.5).setDepth(pos.y + 5);
+      this.propColliders.push({ x: pos.x, y: pos.y + 12, r: 20 });
       return { x: pos.x, y: pos.y, tier, opened: false, sp, label };
     });
 
-    // 8. Extraction Portal
+    // Extraction Portal
     const pp = tileCenter(...mapData.portal);
     const portalCircle = this.add.circle(pp.x, pp.y, 48, 0x334155, 0.25).setStrokeStyle(4, 0x64748b).setDepth(-55);
     const portalVfx = this.add.image(pp.x, pp.y, "03_traps_mechanisms_portals/20_cong_thoat_hiem_extraction")
       .setDisplaySize(116, 116).setVisible(false).setDepth(-54);
-    const portalLight = this.add.pointlight(pp.x, pp.y, 0x38bdf8, 180, 0.45, 0.06).setVisible(false).setDepth(-53);
+    const portalLight = this.add.pointlight(pp.x, pp.y, 0x38bdf8, 195, 0.50, 0.06).setVisible(false).setDepth(-53);
     const portalText = this.add.text(pp.x, pp.y - 68, "CỔNG THOÁT (KHÓA)", {
       font: "bold 13px sans-serif", color: "#94a3b8", stroke: "#090c12", strokeThickness: 4,
     }).setOrigin(0.5).setDepth(-50);
     this.portal = { x: pp.x, y: pp.y, active: false, circle: portalCircle, vfx: portalVfx, light: portalLight, label: portalText };
+    this.lightSources.push({ x: pp.x, y: pp.y, radius: 280 });
 
-    // 9. Player
+    // Player
     const spPos = tileCenter(...mapData.spawn);
     const pCfg = CHAR_CONFIG[selectedCharGlobal];
     const pShadow = this.add.ellipse(spPos.x, spPos.y + 18, 48, 16, 0x000000, 0.48).setDepth(spPos.y - 1);
@@ -339,7 +389,7 @@ class DungeonScene extends Phaser.Scene {
       sprite: pSprite, shadow: pShadow,
     };
 
-    // 10. Enemies
+    // Enemies
     this.enemies = [];
     for (const [type, c, r] of (mapData.enemies || [])) {
       const p = tileCenter(c, r);
@@ -356,13 +406,17 @@ class DungeonScene extends Phaser.Scene {
       emitting: false,
     }).setDepth(5000);
 
-    // 11. Camera
+    // Camera
     const cam = this.cameras.main;
     cam.setBounds(0, 0, WORLD_W, WORLD_H);
     cam.setZoom(CAMERA_ZOOM);
     cam.startFollow(this.player.sprite, true, 0.14, 0.14);
 
-    // 12. Input
+    // Layer 6: Atmospheric Ambient Darkness (~38% dark overlay, punched out softly around player & torches)
+    const initW = Math.ceil(this.scale.width / CAMERA_ZOOM) + 8;
+    const initH = Math.ceil(this.scale.height / CAMERA_ZOOM) + 8;
+    this.ambientRT = this.add.renderTexture(0, 0, initW, initH).setOrigin(0, 0).setDepth(8900);
+
     this.keys = this.input.keyboard.addKeys({
       W: "W", A: "A", S: "S", D: "D",
       UP: "UP", DOWN: "DOWN", LEFT: "LEFT", RIGHT: "RIGHT",
@@ -377,7 +431,7 @@ class DungeonScene extends Phaser.Scene {
 
     document.getElementById("end-modal").classList.add("hidden");
     this.updateHud();
-    showBanner(`🗺️ ${mapData.name} — Hạ Chúa Tể Hầm Ngục để mở Cổng Thoát!`, 3000);
+    showBanner(`🗺️ ${mapData.name} — Hạ Vua Xác Sống để mở Cổng Thoát!`, 3000);
   }
 
   buildFloorLayer(mapData) {
@@ -394,6 +448,7 @@ class DungeonScene extends Phaser.Scene {
     const tDirt = getImg("05_gach_dat_vun");
     const tPattern = getImg("06_gach_hoa_van");
     const tGrate = getImg("08_gach_song_sat");
+    const tBorder = getImg("09_gach_vien_mep");
     const trapSet = new Set((mapData.traps || []).map(([c, r]) => `${c},${r}`));
 
     for (let r = 0; r < MAP_ROWS; r++) {
@@ -404,17 +459,25 @@ class DungeonScene extends Phaser.Scene {
 
         if (trapSet.has(`${c},${r}`)) {
           img = tBlood;
-        } else if (r >= 22 && r <= 27 && c >= 11 && c <= 20 && (c === 13 || c === 16 || c === 19) && r === 23) {
-          img = tGrate; // Prison drain grates
-        } else if ((r <= 6 && c >= 12 && c <= 24) || (r >= 8 && r <= 18 && c >= 2 && c <= 9)) {
-          img = (c + r) % 2 === 0 ? tPattern : tRegular; // Boss & Altar rooms
-        } else if (r >= 12 && r <= 19 && c >= 28 && c <= 37) {
-          img = hash % 4 === 0 ? tDirt : (hash % 3 === 0 ? tCrack : tRegular); // Secret Treasure Room
+        } else if (r >= 27 && r <= 31 && c >= 2 && c <= 8) {
+          // Khu vực 1: Lối vào — giữa gạch thường, viền xung quanh bằng 09_gach_vien_mep
+          img = (r === 27 || r === 31 || c === 2 || c === 8) ? tBorder : tRegular;
+        } else if (r >= 15 && r <= 20 && c >= 16 && c <= 23) {
+          // Khu vực 4: Hầm mộ cổ — thảm gạch hoa văn trung tâm
+          img = tPattern;
+        } else if (r >= 16 && r <= 23 && c >= 2 && c <= 10 && r === 17 && (c === 4 || c === 7)) {
+          img = tGrate; // Nhà tù: rãnh thoát nước
+        } else if ((r <= 6 && c >= 13 && c <= 26) || (r >= 8 && r <= 12 && c >= 2 && c <= 10)) {
+          img = (c + r) % 2 === 0 ? tPattern : tRegular; // Boss & Phòng Tế Lễ
+        } else if ((r >= 2 && r <= 5 && c >= 2 && c <= 8) || (r >= 14 && r <= 19 && c >= 30 && c <= 39)) {
+          img = hash % 3 === 0 ? tDirt : (hash % 2 === 0 ? tCrack : tRegular); // Phòng Ẩn & Kho Báu
         } else {
+          // 70% thường, 15% nứt, 10% rêu, 5% đất vụn/máu
           const roll = hash % 100;
-          if (roll < 78) img = tRegular;
-          else if (roll < 90) img = tCrack;
-          else img = tMoss;
+          if (roll < 70) img = tRegular;
+          else if (roll < 85) img = tCrack;
+          else if (roll < 95) img = tMoss;
+          else img = tDirt;
         }
         fCtx.drawImage(img, c * TILE, r * TILE, TILE + 1, TILE + 1);
       }
@@ -425,10 +488,13 @@ class DungeonScene extends Phaser.Scene {
     this.add.image(WORLD_W / 2, WORLD_H / 2, "floor_baked").setDepth(-100);
   }
 
-  buildWalls() {
+  buildWallsAndOverhangs() {
     const isWall = (r, c) => (r < 0 || r >= MAP_ROWS || c < 0 || c >= MAP_COLS ? true : this.mapGrid[r][c] === 1);
     const wallHImg = this.textures.get("01_tiles_walls_doors/10_tuong_thang_ngang").getSourceImage();
     const wallVImg = this.textures.get("01_tiles_walls_doors/11_tuong_thang_doc").getSourceImage();
+    const wallTopImg = this.textures.get("01_tiles_walls_doors/17_dinh_tuong_da").getSourceImage();
+    const cornerOutImg = this.textures.get("01_tiles_walls_doors/12_goc_tuong_ngoai").getSourceImage();
+    const cornerInImg = this.textures.get("01_tiles_walls_doors/13_goc_tuong_trong").getSourceImage();
 
     const shadowGfx = this.add.graphics().setDepth(-80);
 
@@ -441,6 +507,13 @@ class DungeonScene extends Phaser.Scene {
       rowCanvas.width = WORLD_W;
       rowCanvas.height = TILE + 2;
       const rCtx = rowCanvas.getContext("2d");
+
+      const overhangCanvas = document.createElement("canvas");
+      overhangCanvas.width = WORLD_W;
+      overhangCanvas.height = TILE + 2;
+      const oCtx = overhangCanvas.getContext("2d");
+      let hasOverhang = false;
+
       const capH = 30;
 
       for (let c = 0; c < MAP_COLS; c++) {
@@ -456,19 +529,19 @@ class DungeonScene extends Phaser.Scene {
         const swFloor = !isWall(r + 1, c - 1);
         const seFloor = !isWall(r + 1, c + 1);
 
-        // Deep dark void outside rooms
+        // Layer 0: Void outside dungeon
         if (!nFloor && !sFloor && !wFloor && !eFloor && !nwFloor && !neFloor && !swFloor && !seFloor) {
-          rCtx.fillStyle = "#0b0f16";
+          rCtx.fillStyle = "#0F171E";
           rCtx.fillRect(wx, 0, TILE + 1, TILE + 1);
           continue;
         }
 
-        // Drop shadows on adjacent floor tiles
+        // Drop shadows onto adjacent floor
         if (sFloor) shadowGfx.fillStyle(0x000000, 0.34).fillRect(wx, (r + 1) * TILE, TILE + 1, 16);
         if (eFloor) shadowGfx.fillStyle(0x000000, 0.24).fillRect(wx + TILE, r * TILE, 10, TILE + 1);
         if (wFloor) shadowGfx.fillStyle(0x000000, 0.24).fillRect(wx - 10, r * TILE, 10, TILE + 1);
 
-        // Wall top stone cap matching 10_tuong_thang_ngang
+        // Base stone cap
         rCtx.fillStyle = "#48525e";
         rCtx.fillRect(wx, 0, TILE + 1, TILE + 1);
         rCtx.strokeStyle = "#323a44";
@@ -478,55 +551,68 @@ class DungeonScene extends Phaser.Scene {
         rCtx.strokeRect(wx + 1, TILE / 2, TILE / 2 - 1, TILE / 2);
         rCtx.strokeRect(wx + TILE / 2, TILE / 2, TILE / 2, TILE / 2);
 
-        // Vertical wall masonry (when bordering left/right floor and not a south front face)
-        if ((wFloor || eFloor) && !sFloor) {
+        // West/East vertical wall using 11_tuong_thang_doc
+        if ((wFloor || eFloor) && !sFloor && !nFloor) {
           rCtx.drawImage(wallVImg, 0, 0, wallVImg.width, wallVImg.height, wx, 0, TILE + 1, TILE + 1);
         }
 
-        // South-facing front brick wall (using 10_tuong_thang_ngang)
+        // North Wall of room (sFloor): 10_tuong_thang_ngang
         if (sFloor) {
           const srcY = Math.floor(wallHImg.height * 0.24);
           const srcH = Math.floor(wallHImg.height * 0.74);
           rCtx.drawImage(wallHImg, 0, srcY, wallHImg.width, srcH, wx, capH, TILE + 1, TILE - capH);
           rCtx.fillStyle = "#8a95a3";
           rCtx.fillRect(wx, capH - 4, TILE + 1, 3);
-          rCtx.fillStyle = "#0b0f16";
+          rCtx.fillStyle = "#0F171E";
           rCtx.fillRect(wx, capH - 1, TILE + 1, 2);
           rCtx.fillRect(wx, TILE - 4, TILE + 1, 4);
         }
 
-        // Crisp dark outlines & inner highlights for all edges & corners
-        if (nFloor) {
-          rCtx.fillStyle = "#8a95a3";
-          rCtx.fillRect(wx, 4, TILE + 1, 3);
-          rCtx.fillStyle = "#0b0f16";
-          rCtx.fillRect(wx, 0, TILE + 1, 4);
-        }
-        if (wFloor) {
-          rCtx.fillStyle = "#8a95a3";
-          rCtx.fillRect(wx + 4, 0, 3, TILE + 1);
-          rCtx.fillStyle = "#0b0f16";
-          rCtx.fillRect(wx, 0, 4, TILE + 1);
-        }
-        if (eFloor) {
-          rCtx.fillStyle = "#8a95a3";
-          rCtx.fillRect(wx + TILE - 7, 0, 3, TILE + 1);
-          rCtx.fillStyle = "#0b0f16";
-          rCtx.fillRect(wx + TILE - 4, 0, 5, TILE + 1);
+        // Inner corner connectors using 12_goc_tuong_ngoai / 13_goc_tuong_trong (with Flip X)
+        if (sFloor && eFloor) {
+          rCtx.drawImage(cornerInImg, 0, 0, cornerInImg.width, cornerInImg.height, wx, 0, TILE + 1, TILE + 1);
+        } else if (sFloor && wFloor) {
+          rCtx.save();
+          rCtx.translate(wx + TILE + 1, 0);
+          rCtx.scale(-1, 1);
+          rCtx.drawImage(cornerInImg, 0, 0, cornerInImg.width, cornerInImg.height, 0, 0, TILE + 1, TILE + 1);
+          rCtx.restore();
+        } else if (seFloor && !sFloor && !eFloor && !nFloor && !wFloor) {
+          rCtx.drawImage(cornerOutImg, 0, 0, cornerOutImg.width, cornerOutImg.height, wx, 0, TILE + 1, TILE + 1);
+        } else if (swFloor && !sFloor && !wFloor && !nFloor && !eFloor) {
+          rCtx.save();
+          rCtx.translate(wx + TILE + 1, 0);
+          rCtx.scale(-1, 1);
+          rCtx.drawImage(cornerOutImg, 0, 0, cornerOutImg.width, cornerOutImg.height, 0, 0, TILE + 1, TILE + 1);
+          rCtx.restore();
         }
 
-        // Outer corner joints
-        rCtx.fillStyle = "#0b0f16";
-        if (nwFloor && !nFloor && !wFloor) rCtx.fillRect(wx, 0, 5, 5);
-        if (neFloor && !nFloor && !eFloor) rCtx.fillRect(wx + TILE - 5, 0, 5, 5);
-        if (swFloor && !sFloor && !wFloor) rCtx.fillRect(wx, TILE - 5, 5, 5);
-        if (seFloor && !sFloor && !eFloor) rCtx.fillRect(wx + TILE - 5, TILE - 5, 5, 5);
+        // Layer 5 Overhang: South Wall of room (nFloor && !sFloor) uses 17_dinh_tuong_da above player head
+        if (nFloor && !sFloor) {
+          hasOverhang = true;
+          oCtx.drawImage(wallTopImg, 0, 0, wallTopImg.width, Math.floor(wallTopImg.height * 0.42), wx, 0, TILE + 1, 38);
+          oCtx.fillStyle = "#0F171E";
+          oCtx.fillRect(wx, 0, TILE + 1, 4);
+        }
+
+        // Clean edge borders
+        rCtx.fillStyle = "#0F171E";
+        if (wFloor) rCtx.fillRect(wx, 0, 4, TILE + 1);
+        if (eFloor) rCtx.fillRect(wx + TILE - 4, 0, 5, TILE + 1);
       }
 
       const texKey = `wall_row_${r}`;
       if (this.textures.exists(texKey)) this.textures.remove(texKey);
       this.textures.addCanvas(texKey, rowCanvas);
       this.add.image(WORLD_W / 2, r * TILE + TILE / 2, texKey).setDepth(r * TILE + 8);
+
+      if (hasOverhang) {
+        const oKey = `wall_overhang_${r}`;
+        if (this.textures.exists(oKey)) this.textures.remove(oKey);
+        this.textures.addCanvas(oKey, overhangCanvas);
+        // Layer 5: always renders over player head when walking near south wall
+        this.add.image(WORLD_W / 2, r * TILE + TILE / 2, oKey).setDepth(r * TILE + 85);
+      }
     }
   }
 
@@ -599,6 +685,18 @@ class DungeonScene extends Phaser.Scene {
         }
       }
     }
+    // Resolve 1/3 lower base colliders on pillars/coffins/chests
+    for (const pc of this.propColliders) {
+      const dx = ent.x - pc.x, dy = ent.y - pc.y;
+      const minD = ent.r + pc.r;
+      const dSq = dx * dx + dy * dy;
+      if (dSq < minD * minD) {
+        const d = Math.sqrt(dSq) || 0.001;
+        const ov = minD - d;
+        ent.x += (dx / d) * ov;
+        ent.y += (dy / d) * ov;
+      }
+    }
   }
 
   addFloatingText(x, y, text, color = "#ffffff", scale = 1) {
@@ -617,6 +715,15 @@ class DungeonScene extends Phaser.Scene {
     this.tweens.add({ targets: ring, scale: radius / 10, alpha: 0, duration: 240, onComplete: () => ring.destroy() });
     this.sparkEmitter.setParticleTint(tint);
     this.sparkEmitter.emitParticleAt(x, y, 10);
+  }
+
+  breakSecretWall(cw) {
+    cw.broken = true;
+    cw.sp.setTexture("01_tiles_walls_doors/34_hang_dong_thung_tuong");
+    cw.sp.setDepth(-50);
+    this.mapGrid[cw.r][cw.c] = 0;
+    this.spawnHitVfx(cw.wx + TILE / 2, cw.wy + TILE / 2, 70, 0xfbbf24);
+    showBanner("💥 Đã phá vỡ Tường Nứt mở lối vào Phòng Ẩn!", 2200);
   }
 
   damageEnemy(e, rawDmg, kx, ky) {
@@ -658,7 +765,7 @@ class DungeonScene extends Phaser.Scene {
         this.portal.light.setVisible(true);
         this.portal.circle.setVisible(false);
         this.portal.label.setText("CỔNG THOÁT HIỂM [F]").setColor("#7dd3fc");
-        showBanner("👑 Chúa Tể Hầm Ngục đã bị hạ! Cổng Thoát Hiểm đã mở!", 3600);
+        showBanner("👑 Vua Xác Sống đã bị hạ! Cổng Thoát Hiểm đã mở!", 3600);
       }
 
       this.time.delayedCall(1500, () => {
@@ -722,11 +829,7 @@ class DungeonScene extends Phaser.Scene {
 
       for (const cw of this.crackedWalls) {
         if (!cw.broken && Math.hypot(cw.wx + TILE / 2 - p.x, cw.wy + TILE / 2 - p.y) <= cfg.range + 48) {
-          cw.broken = true;
-          cw.gfx.destroy();
-          this.mapGrid[cw.r][cw.c] = 0;
-          this.spawnHitVfx(cw.wx + TILE / 2, cw.wy + TILE / 2, 70, 0xfbbf24);
-          showBanner("💥 Đã phá vỡ Tường Nứt Bí Mật!", 2000);
+          this.breakSecretWall(cw);
         }
       }
 
@@ -785,11 +888,7 @@ class DungeonScene extends Phaser.Scene {
 
     for (const cw of this.crackedWalls) {
       if (!cw.broken && Math.hypot(cw.wx + TILE / 2 - tx, cw.wy + TILE / 2 - ty) <= rad + 48) {
-        cw.broken = true;
-        cw.gfx.destroy();
-        this.mapGrid[cw.r][cw.c] = 0;
-        this.spawnHitVfx(cw.wx + TILE / 2, cw.wy + TILE / 2, 70, 0xfbbf24);
-        showBanner("💥 Đã phá vỡ Tường Nứt Bí Mật!", 2000);
+        this.breakSecretWall(cw);
       }
     }
 
@@ -822,6 +921,18 @@ class DungeonScene extends Phaser.Scene {
     if (this.portal.active && Math.hypot(p.x - this.portal.x, p.y - this.portal.y) < 95) {
       this.gameEnded = true;
       this.showEndModal(true);
+      return;
+    }
+
+    if (this.lever && !this.lever.pulled && Math.hypot(p.x - this.lever.x, p.y - this.lever.y) < 88) {
+      this.lever.pulled = true;
+      this.trapsDisabled = true;
+      this.lever.sp.setFlipX(true);
+      this.lever.label.setText("Đã tắt bẫy").setColor("#4ade80");
+      for (const tr of this.traps) {
+        tr.sp.setTexture("03_traps_mechanisms_portals/01_bay_chong_san_thu").setTint(0x64748b);
+      }
+      showBanner("⚙️ Đã gạt cần! Toàn bộ bẫy chông đã vô hiệu hóa!", 2600);
       return;
     }
 
@@ -872,6 +983,29 @@ class DungeonScene extends Phaser.Scene {
     document.getElementById("sta-fill").style.width = `${(p.stamina / p.maxStamina) * 100}%`;
     document.getElementById("sta-text").textContent = `${Math.floor(p.stamina)} / ${p.maxStamina}`;
     document.getElementById("kill-count").textContent = this.kills;
+  }
+
+  updateAmbientLighting() {
+    if (!this.ambientRT || !this.player) return;
+    const cam = this.cameras.main;
+    const wv = cam.worldView;
+    const reqW = Math.ceil(wv.width) + 8;
+    const reqH = Math.ceil(wv.height) + 8;
+    if (Math.abs(this.ambientRT.width - reqW) > 4 || Math.abs(this.ambientRT.height - reqH) > 4) {
+      this.ambientRT.resize(reqW, reqH);
+    }
+    const ox = wv.x - 4, oy = wv.y - 4;
+    this.ambientRT.setPosition(ox, oy);
+    this.ambientRT.clear();
+    // ~38% atmospheric dungeon darkness
+    this.ambientRT.fill(0x06090e, 0.38);
+
+    // Cut soft warm light around player and torches/braziers
+    this.ambientRT.erase("light_mask", this.player.x - ox - 210, this.player.y - oy - 210, 420 / 256);
+    for (const ls of this.lightSources) {
+      if (ls.x + ls.radius < ox || ls.x - ls.radius > ox + reqW || ls.y + ls.radius < oy || ls.y - ls.radius > oy + reqH) continue;
+      this.ambientRT.erase("light_mask", ls.x - ox - ls.radius, ls.y - oy - ls.radius, (ls.radius * 2) / 256);
+    }
   }
 
   update(time, delta) {
@@ -928,14 +1062,15 @@ class DungeonScene extends Phaser.Scene {
 
       if (ptr.isDown && !ptr.rightButtonDown()) this.primaryAttack();
 
-      // Traps
-      for (const tr of this.traps) {
-        const cycle = (this.globalTime + tr.phase) % 3.6;
-        const active = cycle >= 2.1 && cycle <= 3.3;
-        tr.sp.setTexture(active ? "03_traps_mechanisms_portals/02_bay_chong_dam_mau" : "03_traps_mechanisms_portals/01_bay_chong_san_thu");
-        tr.sp.setTint(cycle >= 1.7 && cycle < 2.1 ? 0xfbbf24 : 0xffffff);
-        if (active && p.x > tr.x && p.x < tr.x + tr.w && p.y > tr.y && p.y < tr.y + tr.h) {
-          this.damagePlayer(12);
+      if (!this.trapsDisabled) {
+        for (const tr of this.traps) {
+          const cycle = (this.globalTime + tr.phase) % 3.6;
+          const active = cycle >= 2.1 && cycle <= 3.3;
+          tr.sp.setTexture(active ? "03_traps_mechanisms_portals/02_bay_chong_dam_mau" : "03_traps_mechanisms_portals/01_bay_chong_san_thu");
+          tr.sp.setTint(cycle >= 1.7 && cycle < 2.1 ? 0xfbbf24 : 0xffffff);
+          if (active && p.x > tr.x && p.x < tr.x + tr.w && p.y > tr.y && p.y < tr.y + tr.h) {
+            this.damagePlayer(12);
+          }
         }
       }
     }
@@ -944,7 +1079,6 @@ class DungeonScene extends Phaser.Scene {
       this.portal.vfx.setAlpha(0.88 + Math.sin(this.globalTime * 4) * 0.12);
     }
 
-    // Update Enemies
     for (const e of this.enemies) {
       e.attackCd = Math.max(0, e.attackCd - dt);
       if (e.flashTimer > 0) {
@@ -980,7 +1114,6 @@ class DungeonScene extends Phaser.Scene {
       e.label.setPosition(e.x, hpY - 12).setDepth(e.y + 11);
     }
 
-    // Projectiles
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const pr = this.projectiles[i];
       pr.x += pr.vx * dt;
@@ -992,11 +1125,7 @@ class DungeonScene extends Phaser.Scene {
       if (pr.explosive) {
         for (const cw of this.crackedWalls) {
           if (!cw.broken && Math.hypot(cw.wx + TILE / 2 - pr.x, cw.wy + TILE / 2 - pr.y) < 62) {
-            cw.broken = true;
-            cw.gfx.destroy();
-            this.mapGrid[cw.r][cw.c] = 0;
-            this.spawnHitVfx(cw.wx + TILE / 2, cw.wy + TILE / 2, 70, 0xfbbf24);
-            showBanner("💥 Đã phá vỡ Tường Nứt Bí Mật!", 2000);
+            this.breakSecretWall(cw);
             remove = true;
           }
         }
@@ -1022,10 +1151,11 @@ class DungeonScene extends Phaser.Scene {
         this.projectiles.splice(i, 1);
       }
     }
+
+    this.updateAmbientLighting();
   }
 }
 
-// Global UI Listeners
 document.querySelectorAll(".char-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".char-btn").forEach((b) => b.classList.remove("active"));
@@ -1057,7 +1187,7 @@ new Phaser.Game({
   parent: "game-container",
   width: window.innerWidth,
   height: window.innerHeight,
-  backgroundColor: "#0b0f16",
+  backgroundColor: "#0F171E",
   scale: { mode: Phaser.Scale.RESIZE, autoCenter: Phaser.Scale.CENTER_BOTH },
   scene: [DungeonScene],
 });
