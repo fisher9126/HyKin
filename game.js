@@ -523,12 +523,10 @@ class DungeonScene extends Phaser.Scene {
     cam.setZoom(CAMERA_ZOOM);
     cam.startFollow(this.player.sprite, true, 0.14, 0.14);
 
-    // 14. WebGL Fog of War RenderTexture (scaled by 1/CAMERA_ZOOM so it covers 100% of zoomed viewport!)
-    this.fogRT = this.add.renderTexture(this.scale.width / 2, this.scale.height / 2, this.scale.width, this.scale.height)
-      .setOrigin(0.5, 0.5)
-      .setScale(1 / CAMERA_ZOOM)
-      .setScrollFactor(0)
-      .setDepth(9000);
+    // 14. WebGL Fog of War RenderTexture (tracks cam.worldView directly in world space -> zero zoom/resize border!)
+    const initW = Math.ceil(this.scale.width / CAMERA_ZOOM) + 8;
+    const initH = Math.ceil(this.scale.height / CAMERA_ZOOM) + 8;
+    this.fogRT = this.add.renderTexture(0, 0, initW, initH).setOrigin(0, 0).setDepth(9000);
 
     // 15. Input Bindings
     this.keys = this.input.keyboard.addKeys({
@@ -1261,23 +1259,25 @@ class DungeonScene extends Phaser.Scene {
 
   updateFogAndMinimap() {
     const cam = this.cameras.main;
-    if (this.fogRT.width !== this.scale.width || this.fogRT.height !== this.scale.height) {
-      this.fogRT.resize(this.scale.width, this.scale.height);
-      this.fogRT.setPosition(this.scale.width / 2, this.scale.height / 2);
+    const vw = Math.ceil(cam.worldView.width) + 8;
+    const vh = Math.ceil(cam.worldView.height) + 8;
+    if (this.fogRT.width !== vw || this.fogRT.height !== vh) {
+      this.fogRT.resize(vw, vh);
     }
     this.fogRT.setVisible(fogEnabled);
     if (fogEnabled && this.player) {
-      const viewX = cam.worldView.x;
-      const viewY = cam.worldView.y;
+      const ox = cam.worldView.x - 4;
+      const oy = cam.worldView.y - 4;
+      this.fogRT.setPosition(ox, oy);
       this.fogRT.clear();
       this.fogRT.fill(0x06080c, 0.88);
       const carve = (wx, wy, rad) => {
-        const sx = (wx - viewX) * CAMERA_ZOOM;
-        const sy = (wy - viewY) * CAMERA_ZOOM;
-        const sr = rad * CAMERA_ZOOM * 2;
-        if (sx + sr < 0 || sx - sr > this.scale.width || sy + sr < 0 || sy - sr > this.scale.height) return;
-        const stamp = this.make.image({ key: "light_mask", add: false }).setDisplaySize(sr, sr);
-        this.fogRT.erase(stamp, sx, sy);
+        const lx = wx - ox;
+        const ly = wy - oy;
+        const d = rad * 2;
+        if (lx + rad < 0 || lx - rad > vw || ly + rad < 0 || ly - rad > vh) return;
+        const stamp = this.make.image({ key: "light_mask", add: false }).setDisplaySize(d, d);
+        this.fogRT.erase(stamp, lx, ly);
         stamp.destroy();
       };
       carve(this.player.x, this.player.y, this.player.charName.startsWith("Forest_Ranger") ? 500 : 410);
