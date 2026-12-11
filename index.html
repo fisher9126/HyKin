@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>2D Extraction Dungeon Crawler — Sprite Prototype</title>
-  <link rel="stylesheet" href="style.css?v=12" />
+  <link rel="stylesheet" href="style.css?v=19" />
 </head>
 <body>
   <div id="loading-overlay">
@@ -38,8 +38,20 @@
 
       <div class="hud-panel run-info">
         <div class="map-switch">
-          <button class="map-btn" data-map="1">Map 1: Hầm Ngục</button>
-          <button class="map-btn active" data-map="2">Map 2: Phế Tích & Dung Nham</button>
+          <button id="prev-map-btn" class="map-nav-btn" title="Tầng trước">◀</button>
+          <select id="map-select">
+            <option value="1">1. Tiền Sảnh Thành Cổ</option>
+            <option value="2">2. Đền Rừng Đổ Nát</option>
+            <option value="3">3. Phế Tích Ngập Nước</option>
+            <option value="4">4. Đầm Lầy Khí Độc</option>
+            <option value="5">5. Hầm Mộ Xương Trắng</option>
+            <option value="6">6. Ngục Tra Tấn</option>
+            <option value="7">7. Nghĩa Địa Tử Thần</option>
+            <option value="8">8. Lò Luyện Địa Ngục</option>
+            <option value="9">9. Thánh Đường Tà Giáo</option>
+            <option value="10">10. Vực Thẳm Hư Không</option>
+          </select>
+          <button id="next-map-btn" class="map-nav-btn" title="Tầng sau">▶</button>
         </div>
         <div class="stat-pill">💀 Hạ gục: <strong id="kill-count">0</strong></div>
         <div class="stat-pill">🪙 Vàng: <strong id="gold-count">0</strong></div>
@@ -92,6 +104,6 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
-  <script src="game.js?v=18"></script>
+  <script src="game.js?v=19"></script>
 </body>
 </html>

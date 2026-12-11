@@ -36,7 +36,7 @@ const ENEMY_CONFIG = {
 const minimapCanvas = document.getElementById("minimap-canvas");
 const mCtx = minimapCanvas.getContext("2d");
 
-let currentMapId = 2;
+let currentMapId = 1;
 let selectedCharGlobal = "Valkyrie_1";
 let fogEnabled = true;
 let activeScene = null;
@@ -166,8 +166,9 @@ class DungeonScene extends Phaser.Scene {
     });
 
     this.load.json("manifest", "assets/manifest.json");
-    this.load.json("map1", "maps/map1.json");
-    this.load.json("map2", "maps/map2.json");
+    for (let i = 1; i <= 10; i++) {
+      this.load.json(`map${i}`, `maps/map${i}.json`);
+    }
 
     this.load.image("raw_floor", "assets/chibi_map/floor_tile.jpg");
     this.load.image("raw_wall", "assets/chibi_map/wall_block.jpg");
@@ -316,7 +317,7 @@ class DungeonScene extends Phaser.Scene {
     this.children.removeAll(true);
     this.tweens.killAll();
 
-    const mapData = this.cache.json.get(currentMapId === 2 ? "map2" : "map1");
+    const mapData = this.cache.json.get(`map${currentMapId}`);
     this.mapData = mapData;
     this.mapGrid = mapData.grid.map((row) => row.slice());
     this.exploredGrid = Array.from({ length: MAP_ROWS }, () => Array(MAP_COLS).fill(false));
@@ -328,74 +329,99 @@ class DungeonScene extends Phaser.Scene {
     this.chestsOpened = 0;
     this.spawnTimer = 2.0;
     this.gameEnded = false;
+    this.miasmaRadius = Math.hypot(WORLD_W, WORLD_H) * 0.55;
+    this.miasmaTick = 0;
 
-    // 1. Floor Layer (seamless TileSprite)
+    const floorTint = parseInt(mapData.floorTint || "0xffffff", 16);
+    const wallTint = parseInt(mapData.wallTint || "0xffffff", 16);
+
+    // 1. Floor Layer (seamless TileSprite with per-biome tint)
     this.floorSprite = this.add.tileSprite(WORLD_W / 2, WORLD_H / 2, WORLD_W, WORLD_H, "raw_floor");
     this.floorSprite.setTileScale(288 / this.textures.get("raw_floor").getSourceImage().width);
+    this.floorSprite.setTint(floorTint);
     this.floorSprite.setDepth(-100);
 
-    // Map 2 royal carpet & moss patches
+    // Biome floor details: moss, mud, void chasms, rising lava, bridges
     const decoGfx = this.add.graphics().setDepth(-90);
-    if (currentMapId === 2) {
-      decoGfx.fillStyle(0x991b1b, 0.45);
-      decoGfx.lineStyle(4, 0xfacc15, 0.55);
+    if (currentMapId <= 2) {
+      decoGfx.fillStyle(0x991b1b, 0.38);
+      decoGfx.lineStyle(4, 0xfacc15, 0.45);
       decoGfx.fillRoundedRect(17.2 * TILE, 12.2 * TILE, 5.6 * TILE, 5.6 * TILE, 14);
       decoGfx.strokeRoundedRect(17.2 * TILE, 12.2 * TILE, 5.6 * TILE, 5.6 * TILE, 14);
-      for (const [c, r] of mapData.moss) {
-        const mx = c * TILE + 20 + (c % 3) * 14;
-        const my = r * TILE + 20 + (r % 2) * 18;
-        const mr = 22 + (c % 4) * 6;
-        decoGfx.fillStyle(0x228b22, 0.28);
-        decoGfx.fillEllipse(mx, my, mr * 2, mr * 1.4);
-        decoGfx.fillStyle(0x4ade80, 0.16);
-        decoGfx.fillEllipse(mx - 4, my - 3, mr * 1.1, mr * 0.76);
-      }
+    }
+    for (const [c, r] of (mapData.moss || [])) {
+      const mx = c * TILE + 20 + (c % 3) * 14;
+      const my = r * TILE + 20 + (r % 2) * 18;
+      const mr = 22 + (c % 4) * 6;
+      decoGfx.fillStyle(0x228b22, 0.32);
+      decoGfx.fillEllipse(mx, my, mr * 2, mr * 1.4);
+      decoGfx.fillStyle(0x4ade80, 0.18);
+      decoGfx.fillEllipse(mx - 4, my - 3, mr * 1.1, mr * 0.76);
     }
     const ch = tileCenter(19, 14);
     decoGfx.lineStyle(4, 0x94a3b8, 0.14);
     decoGfx.strokeCircle(ch.x, ch.y, 140);
-    decoGfx.strokeCircle(ch.x, ch.y, 110);
 
-    // 2. Water, Lava, Bridges & Shorelines
+    // 2. Water (2), Bridges (3), Lava (4), Mud (5), Cracked Walls (6), Void (7), Rising Lava (8)
     this.waterSprites = [];
     this.lavaSprites = [];
+    this.risingLavaTiles = [];
+    this.crackedWalls = [];
     const bridgeGfx = this.add.graphics().setDepth(-70);
     for (let r = 0; r < MAP_ROWS; r++) {
       for (let c = 0; c < MAP_COLS; c++) {
         const t = this.mapGrid[r][c];
-        if (t !== 2 && t !== 3 && t !== 4) continue;
-        const wx = c * TILE;
-        const wy = r * TILE;
-        const isEastLavaBridge = t === 3 && currentMapId === 2 && c >= 28;
-        if (t === 2 || (t === 3 && !isEastLavaBridge)) {
+        if (t < 2) continue;
+        const wx = c * TILE, wy = r * TILE;
+        if (t === 2 || (t === 3 && currentMapId !== 8 && currentMapId !== 10)) {
           const sp = this.add.image(wx + TILE / 2, wy + TILE / 2, "water_0").setDisplaySize(TILE + 1, TILE + 1).setDepth(-85);
           this.waterSprites.push({ sp, c, r });
-        } else if (t === 4 || isEastLavaBridge) {
+        } else if (t === 4 || (t === 3 && currentMapId === 8)) {
           const sp = this.add.image(wx + TILE / 2, wy + TILE / 2, "lava_0").setDisplaySize(TILE + 1, TILE + 1).setDepth(-85);
           this.lavaSprites.push({ sp, c, r });
+        } else if (t === 5) {
+          // Swamp Mud Mire
+          bridgeGfx.fillStyle(0x3f2e18, 0.88).fillRect(wx, wy, TILE + 1, TILE + 1);
+          bridgeGfx.fillStyle(0x1f2912, 0.5).fillEllipse(wx + 48, wy + 48, 64, 42);
+        } else if (t === 6) {
+          // Cracked Breakable Illusory Wall
+          const cg = this.add.graphics().setDepth(r * TILE + 8);
+          cg.fillStyle(0x334155, 1).lineStyle(3, 0x090c12, 1).fillRect(wx, wy, TILE, TILE).strokeRect(wx, wy, TILE, TILE);
+          cg.lineStyle(3, 0xfbbf24, 0.85);
+          cg.lineBetween(wx + 18, wy + 12, wx + 54, wy + 48);
+          cg.lineBetween(wx + 54, wy + 48, wx + 32, wy + 82);
+          cg.lineBetween(wx + 54, wy + 48, wx + 80, wy + 68);
+          this.crackedWalls.push({ r, c, wx, wy, gfx: cg, broken: false });
+        } else if (t === 7 || (t === 3 && currentMapId === 10)) {
+          // Abyssal Void Chasm
+          bridgeGfx.fillStyle(0x090314, 1).fillRect(wx, wy, TILE + 1, TILE + 1);
+          bridgeGfx.lineStyle(2, 0x9333ea, 0.65).strokeCircle(wx + 48, wy + 48, 28);
+        } else if (t === 8) {
+          // Rising Lava tile (alternates safe floor <-> molten lava!)
+          const warnGfx = this.add.rectangle(wx + TILE / 2, wy + TILE / 2, TILE - 6, TILE - 6, 0xf97316, 0).setDepth(-84);
+          const lavaSp = this.add.image(wx + TILE / 2, wy + TILE / 2, "lava_0").setDisplaySize(TILE + 1, TILE + 1).setDepth(-83).setVisible(false);
+          this.risingLavaTiles.push({ r, c, wx, wy, warnGfx, lavaSp, active: false });
         }
-        // Shorelines
-        bridgeGfx.fillStyle(0x090c12, 1);
-        if (this.mapGrid[r - 1]?.[c] === 0) bridgeGfx.fillRect(wx, wy, TILE + 1, 5);
-        if (this.mapGrid[r + 1]?.[c] === 0) bridgeGfx.fillRect(wx, wy + TILE - 5, TILE + 1, 5);
-        if (this.mapGrid[r]?.[c - 1] === 0) bridgeGfx.fillRect(wx, wy, 5, TILE + 1);
-        if (this.mapGrid[r]?.[c + 1] === 0) bridgeGfx.fillRect(wx + TILE - 5, wy, 5, TILE + 1);
 
+        if (t === 2 || t === 4 || t === 7) {
+          bridgeGfx.fillStyle(0x090c12, 1);
+          if (this.mapGrid[r - 1]?.[c] === 0) bridgeGfx.fillRect(wx, wy, TILE + 1, 5);
+          if (this.mapGrid[r + 1]?.[c] === 0) bridgeGfx.fillRect(wx, wy + TILE - 5, TILE + 1, 5);
+          if (this.mapGrid[r]?.[c - 1] === 0) bridgeGfx.fillRect(wx, wy, 5, TILE + 1);
+          if (this.mapGrid[r]?.[c + 1] === 0) bridgeGfx.fillRect(wx + TILE - 5, wy, 5, TILE + 1);
+        }
         if (t === 3) {
-          bridgeGfx.fillStyle(0x7c3f1d, 1);
-          bridgeGfx.lineStyle(3, 0x090c12, 1);
+          bridgeGfx.fillStyle(0x7c3f1d, 1).lineStyle(3, 0x090c12, 1);
           bridgeGfx.fillRect(wx + 4, wy + 2, TILE - 8, TILE - 4);
           bridgeGfx.strokeRect(wx + 4, wy + 2, TILE - 8, TILE - 4);
           bridgeGfx.lineStyle(2, 0x4a2511, 1);
-          for (let py = 18; py < TILE - 8; py += 20) {
-            bridgeGfx.lineBetween(wx + 6, wy + py, wx + TILE - 6, wy + py);
-          }
+          for (let py = 18; py < TILE - 8; py += 20) bridgeGfx.lineBetween(wx + 6, wy + py, wx + TILE - 6, wy + py);
         }
       }
     }
 
-    // 3. Bake Continuous Autotiled Wall Rows (1 RenderTexture per row so Y-depth sorting works!)
-    this.buildWallRows();
+    // 3. Bake Continuous Autotiled Wall Rows (tinted per biome!)
+    this.buildWallRows(wallTint);
 
     // 4. Traps
     this.traps = mapData.traps.map(([c, r, poison], idx) => {
@@ -498,12 +524,52 @@ class DungeonScene extends Phaser.Scene {
       sprite: pSprite, shadow: pShadow,
     };
 
-    // 11. Enemies
+    // 11. Enemies & Biome Props (Bushes, Coffins, Moving Saws, Gargoyles, Miasma)
     this.enemies = [];
     for (const [type, c, r] of mapData.enemies) {
       const p = tileCenter(c, r);
       this.spawnEnemy(type, p.x, p.y);
     }
+
+    this.bushes = (mapData.bushes || []).map(([c, r]) => {
+      const p = tileCenter(c, r);
+      const bg = this.add.graphics().setDepth(p.y - 5);
+      bg.fillStyle(0x14532d, 0.92).lineStyle(3, 0x090c12, 1);
+      bg.fillCircle(p.x - 14, p.y + 4, 24).strokeCircle(p.x - 14, p.y + 4, 24);
+      bg.fillCircle(p.x + 14, p.y + 4, 24).strokeCircle(p.x + 14, p.y + 4, 24);
+      bg.fillStyle(0x166534, 1).fillCircle(p.x, p.y - 6, 28).strokeCircle(p.x, p.y - 6, 28);
+      return { x: p.x, y: p.y, r: 38 };
+    });
+
+    this.coffins = (mapData.coffins || []).map(([c, r]) => {
+      const p = tileCenter(c, r);
+      const cg = this.add.graphics().setDepth(p.y - 4);
+      cg.fillStyle(0x44403c, 1).lineStyle(3, 0x090c12, 1);
+      cg.fillRoundedRect(p.x - 20, p.y - 30, 40, 60, 6).strokeRoundedRect(p.x - 20, p.y - 30, 40, 60, 6);
+      cg.lineStyle(2, 0x78716c, 1).lineBetween(p.x, p.y - 18, p.x, p.y + 18).lineBetween(p.x - 10, p.y - 6, p.x + 10, p.y - 6);
+      return { x: p.x, y: p.y, triggered: false, gfx: cg };
+    });
+
+    this.saws = (mapData.saws || []).map(([c1, r1, c2, r2]) => {
+      const p1 = tileCenter(c1, r1), p2 = tileCenter(c2, r2);
+      const track = this.add.graphics().setDepth(-75);
+      track.lineStyle(6, 0x1e293b, 1).lineBetween(p1.x, p1.y, p2.x, p2.y);
+      const sg = this.add.graphics({ x: p1.x, y: p1.y }).setDepth(p1.y + 2);
+      sg.fillStyle(0xcbd5e1, 1).lineStyle(3, 0x090c12, 1).fillCircle(0, 0, 26).strokeCircle(0, 0, 26);
+      sg.fillStyle(0xef4444, 1).fillCircle(0, 0, 8);
+      return { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, x: p1.x, y: p1.y, gfx: sg };
+    });
+
+    this.gargoyles = (mapData.gargoyles || []).map(([c, r]) => {
+      const p = tileCenter(c, r);
+      const gg = this.add.graphics().setDepth(p.y + 4);
+      gg.fillStyle(0x57534e, 1).lineStyle(3, 0x090c12, 1).fillRoundedRect(p.x - 22, p.y - 22, 44, 44, 8).strokeRoundedRect(p.x - 22, p.y - 22, 44, 44, 8);
+      gg.fillStyle(0xef4444, 1).fillCircle(p.x - 7, p.y - 4, 4).fillCircle(p.x + 7, p.y - 4, 4);
+      return { x: p.x, y: p.y, cd: 2.0 + Math.random() * 1.5 };
+    });
+
+    this.enemyBolts = [];
+    this.miasmaGfx = this.add.graphics().setDepth(8500);
 
     this.projectiles = [];
 
@@ -547,7 +613,7 @@ class DungeonScene extends Phaser.Scene {
     showBanner(`🗺️ ${mapData.name} (Phaser 3 WebGL) — Hạ 3 quái để mở Cổng Thoát!`, 3200);
   }
 
-  buildWallRows() {
+  buildWallRows(wallTint = 0xffffff) {
     const isWall = (r, c) => (r < 0 || r >= MAP_ROWS || c < 0 || c >= MAP_COLS ? true : this.mapGrid[r][c] === 1);
     const wallTopImg = this.textures.get("raw_wall_top").getSourceImage();
     const wallImg = this.textures.get("raw_wall").getSourceImage();
@@ -637,7 +703,7 @@ class DungeonScene extends Phaser.Scene {
       const texKey = `wall_row_${currentMapId}_${r}`;
       if (this.textures.exists(texKey)) this.textures.remove(texKey);
       this.textures.addCanvas(texKey, rowCanvas);
-      this.add.image(WORLD_W / 2, r * TILE + TILE / 2, texKey).setDepth(r * TILE + 8);
+      this.add.image(WORLD_W / 2, r * TILE + TILE / 2, texKey).setTint(wallTint).setDepth(r * TILE + 8);
     }
   }
 
@@ -680,7 +746,7 @@ class DungeonScene extends Phaser.Scene {
     for (let r = minR; r <= maxR; r++) {
       for (let c = minC; c <= maxC; c++) {
         const tile = this.mapGrid[r][c];
-        if (tile !== 1 && tile !== 2 && tile !== 4) continue;
+        if (tile !== 1 && tile !== 2 && tile !== 4 && tile !== 6 && tile !== 7) continue;
         const rx = c * TILE, ry = r * TILE;
         const cx = Math.max(rx, Math.min(ent.x, rx + TILE));
         const cy = Math.max(ry, Math.min(ent.y, ry + TILE));
@@ -872,7 +938,16 @@ class DungeonScene extends Phaser.Scene {
       this.tweens.add({ targets: arcGfx, alpha: 0, scale: 1.08, duration: 160, onComplete: () => arcGfx.destroy() });
 
       let hitAny = false;
-      for (const e of this.enemies) {
+      for (const cw of this.crackedWalls) {
+      if (!cw.broken && Math.hypot(cw.wx + TILE / 2 - tx, cw.wy + TILE / 2 - ty) <= rad + 48) {
+        cw.broken = true;
+        cw.gfx.destroy();
+        this.mapGrid[cw.r][cw.c] = 0;
+        this.spawnHitVfx(cw.wx + TILE / 2, cw.wy + TILE / 2, 70, 0xfbbf24);
+        showBanner("💥 Đã phá vỡ bức tường nứt bí mật!", 2000);
+      }
+    }
+    for (const e of this.enemies) {
         if (e.dead) continue;
         const dx = e.x - p.x, dy = e.y - p.y;
         const dist = Math.hypot(dx, dy);
@@ -931,6 +1006,15 @@ class DungeonScene extends Phaser.Scene {
     const ring = this.add.circle(tx, ty, 20).setStrokeStyle(6, cfg.type === "melee" ? 0xfbbf24 : 0x34d399).setDepth(6500);
     this.tweens.add({ targets: ring, scale: rad / 20, alpha: 0, duration: 360, onComplete: () => ring.destroy() });
 
+    for (const cw of this.crackedWalls) {
+      if (!cw.broken && Math.hypot(cw.wx + TILE / 2 - tx, cw.wy + TILE / 2 - ty) <= rad + 48) {
+        cw.broken = true;
+        cw.gfx.destroy();
+        this.mapGrid[cw.r][cw.c] = 0;
+        this.spawnHitVfx(cw.wx + TILE / 2, cw.wy + TILE / 2, 70, 0xfbbf24);
+        showBanner("💥 Đã phá vỡ bức tường nứt bí mật!", 2000);
+      }
+    }
     for (const e of this.enemies) {
       if (e.dead) continue;
       const dx = e.x - tx, dy = e.y - ty;
@@ -1130,7 +1214,9 @@ class DungeonScene extends Phaser.Scene {
         if (this.keys.D.isDown || this.keys.RIGHT.isDown) mx += 1;
         if (mx !== 0 || my !== 0) {
           const len = Math.hypot(mx, my);
-          const spd = CHAR_CONFIG[p.charName].speed;
+          const pc = Math.floor(p.x / TILE), pr = Math.floor(p.y / TILE);
+          const onMud = this.mapGrid[pr]?.[pc] === 5;
+          const spd = CHAR_CONFIG[p.charName].speed * (onMud ? 0.65 : 1.0);
           p.x += (mx / len) * spd * dt;
           p.y += (my / len) * spd * dt;
           if (!p.lockedAnim) p.sprite.play(`${p.charName}__Running`, true);
@@ -1172,11 +1258,85 @@ class DungeonScene extends Phaser.Scene {
       if (t.lit) {
         t.fireSp.setTexture(`fire_${Math.floor(this.globalTime * 10 + t.c) % 4}`);
         t.light.intensity = 0.4 + Math.sin(this.globalTime * 10 + t.c) * 0.06;
+        if (this.mapData.windExtinguish) {
+          t.litTime = (t.litTime || 0) + dt;
+          if (t.litTime >= 18) {
+            t.lit = false;
+            t.litTime = 0;
+            t.unlitGfx.setVisible(true);
+            t.litSp.setVisible(false);
+            t.fireSp.setVisible(false);
+            t.light.setVisible(false);
+            this.addFloatingText(t.x, t.y - 24, "💨 Gió âm tắt đuốc!", "#c084fc", 1.0);
+          }
+        }
       } else {
         t.label.setVisible(Math.hypot(p.x - t.x, p.y - t.y) < 145);
       }
     }
     if (this.portal.active) this.portal.vfx.rotation = this.globalTime * 0.9;
+
+    // Biome Mechanics: Coffins, Moving Saws, Rising Lava, Gargoyles, Miasma Ring
+    for (const cf of this.coffins) {
+      if (!cf.triggered && Math.hypot(p.x - cf.x, p.y - cf.y) < 165) {
+        cf.triggered = true;
+        cf.gfx.clear().fillStyle(0x1c1917, 1).fillRoundedRect(cf.x - 20, cf.y - 30, 40, 60, 6);
+        this.spawnEnemy(Math.random() < 0.5 ? "Goblin" : "Orc", cf.x, cf.y);
+        this.addFloatingText(cf.x, cf.y - 36, "💀 Quan tài bật nắp!", "#f87171", 1.1);
+      }
+    }
+    for (const s of this.saws) {
+      const t = (Math.sin(this.globalTime * 2.2) + 1) * 0.5;
+      s.x = s.x1 + (s.x2 - s.x1) * t;
+      s.y = s.y1 + (s.y2 - s.y1) * t;
+      s.gfx.setPosition(s.x, s.y).setRotation(this.globalTime * 10);
+      if (!this.gameEnded && Math.hypot(p.x - s.x, p.y - s.y) < 42) this.damagePlayer(16);
+    }
+    if (this.mapData.risingLava && this.risingLavaTiles.length > 0) {
+      const cycle = this.globalTime % 9.0;
+      const isWarn = cycle >= 3.0 && cycle < 5.0;
+      const isActive = cycle >= 5.0;
+      const lfIdx = Math.floor(this.globalTime * 4.5) % 4;
+      for (const rl of this.risingLavaTiles) {
+        rl.active = isActive;
+        rl.warnGfx.setFillStyle(0xf97316, isWarn ? 0.35 + Math.sin(this.globalTime * 14) * 0.2 : 0);
+        rl.lavaSp.setVisible(isActive).setTexture(`lava_${lfIdx}`);
+        if (isActive && !this.gameEnded && p.x > rl.wx && p.x < rl.wx + TILE && p.y > rl.wy && p.y < rl.wy + TILE) {
+          this.damagePlayer(15);
+        }
+      }
+    }
+    for (const g of this.gargoyles) {
+      g.cd -= dt;
+      if (g.cd <= 0 && !this.gameEnded && Math.hypot(p.x - g.x, p.y - g.y) < 540) {
+        g.cd = 3.2;
+        const ang = Math.atan2(p.y - g.y, p.x - g.x);
+        const sp = this.add.circle(g.x, g.y, 8, 0xef4444).setStrokeStyle(2, 0xfef08a).setDepth(6000);
+        this.enemyBolts.push({ x: g.x, y: g.y, vx: Math.cos(ang) * 340, vy: Math.sin(ang) * 340, life: 1.8, sp });
+      }
+    }
+    for (let i = this.enemyBolts.length - 1; i >= 0; i--) {
+      const b = this.enemyBolts[i];
+      b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+      b.sp.setPosition(b.x, b.y);
+      let rm = b.life <= 0 || this.isWallAtWorld(b.x, b.y);
+      if (!rm && !this.gameEnded && Math.hypot(b.x - p.x, b.y - p.y) < p.r + 8) {
+        this.damagePlayer(14);
+        rm = true;
+      }
+      if (rm) { b.sp.destroy(); this.enemyBolts.splice(i, 1); }
+    }
+    this.miasmaGfx.clear();
+    if (this.mapData.miasma && !this.gameEnded) {
+      this.miasmaRadius = Math.max(480, this.miasmaRadius - 14 * dt);
+      const cx = WORLD_W / 2, cy = WORLD_H / 2;
+      this.miasmaGfx.lineStyle(8, currentMapId === 10 ? 0x9333ea : 0x22c55e, 0.55);
+      this.miasmaGfx.strokeCircle(cx, cy, this.miasmaRadius);
+      if (Math.hypot(p.x - cx, p.y - cy) > this.miasmaRadius) {
+        this.miasmaTick += dt;
+        if (this.miasmaTick >= 1.0) { this.miasmaTick = 0; this.damagePlayer(6, false); }
+      }
+    }
 
     // Spawn reinforcements
     this.spawnTimer -= dt;
@@ -1191,6 +1351,15 @@ class DungeonScene extends Phaser.Scene {
     }
 
     // Update Enemies
+    for (const cw of this.crackedWalls) {
+      if (!cw.broken && Math.hypot(cw.wx + TILE / 2 - tx, cw.wy + TILE / 2 - ty) <= rad + 48) {
+        cw.broken = true;
+        cw.gfx.destroy();
+        this.mapGrid[cw.r][cw.c] = 0;
+        this.spawnHitVfx(cw.wx + TILE / 2, cw.wy + TILE / 2, 70, 0xfbbf24);
+        showBanner("💥 Đã phá vỡ bức tường nứt bí mật!", 2000);
+      }
+    }
     for (const e of this.enemies) {
       e.attackCd = Math.max(0, e.attackCd - dt);
       if (e.flashTimer > 0) {
@@ -1202,7 +1371,10 @@ class DungeonScene extends Phaser.Scene {
       const dist = Math.hypot(dx, dy);
       e.sprite.setFlipX(dx < 0);
 
-      if (dist < 480 && dist > e.range && !this.gameEnded) {
+      const inBush = this.bushes.some((b) => Math.hypot(p.x - b.x, p.y - b.y) < b.r);
+      const aggroDist = inBush ? 160 : 480;
+
+      if (dist < aggroDist && dist > e.range && !this.gameEnded) {
         e.x += (dx / dist) * e.speed * dt;
         e.y += (dy / dist) * e.speed * dt;
         this.resolveCircleWorld(e);
@@ -1211,7 +1383,7 @@ class DungeonScene extends Phaser.Scene {
         e.attackCd = ENEMY_CONFIG[e.type].attackCd;
         this.playOneShot(e, "Slashing");
         this.damagePlayer(e.dmg);
-      } else if (dist >= 480 && !e.lockedAnim) {
+      } else if (dist >= aggroDist && !e.lockedAnim) {
         e.sprite.play(`${e.type}__Idle`, true);
       }
 
@@ -1231,8 +1403,29 @@ class DungeonScene extends Phaser.Scene {
       pr.sp.setPosition(pr.x, pr.y);
 
       let remove = pr.life <= 0 || this.isWallAtWorld(pr.x, pr.y);
+      if (pr.explosive) {
+        for (const cw of this.crackedWalls) {
+          if (!cw.broken && Math.hypot(cw.wx + TILE / 2 - pr.x, cw.wy + TILE / 2 - pr.y) < 62) {
+            cw.broken = true;
+            cw.gfx.destroy();
+            this.mapGrid[cw.r][cw.c] = 0;
+            this.spawnHitVfx(cw.wx + TILE / 2, cw.wy + TILE / 2, 70, 0xfbbf24);
+            showBanner("💥 Đã phá vỡ bức tường nứt bí mật!", 2000);
+            remove = true;
+          }
+        }
+      }
       if (!remove) {
-        for (const e of this.enemies) {
+        for (const cw of this.crackedWalls) {
+      if (!cw.broken && Math.hypot(cw.wx + TILE / 2 - tx, cw.wy + TILE / 2 - ty) <= rad + 48) {
+        cw.broken = true;
+        cw.gfx.destroy();
+        this.mapGrid[cw.r][cw.c] = 0;
+        this.spawnHitVfx(cw.wx + TILE / 2, cw.wy + TILE / 2, 70, 0xfbbf24);
+        showBanner("💥 Đã phá vỡ bức tường nứt bí mật!", 2000);
+      }
+    }
+    for (const e of this.enemies) {
           if (e.dead || pr.hitSet.has(e)) continue;
           if (Math.hypot(e.x - pr.x, e.y - pr.y) <= e.r + 12) {
             pr.hitSet.add(e);
@@ -1270,7 +1463,8 @@ class DungeonScene extends Phaser.Scene {
       const oy = cam.worldView.y - 4;
       this.fogRT.setPosition(ox, oy);
       this.fogRT.clear();
-      this.fogRT.fill(0x06080c, 0.88);
+      this.fogRT.fill(0x06080c, this.mapData.fogAlpha || 0.88);
+      const vScale = this.mapData.visionScale || 1.0;
       const carve = (wx, wy, rad) => {
         const lx = wx - ox;
         const ly = wy - oy;
@@ -1280,7 +1474,7 @@ class DungeonScene extends Phaser.Scene {
         this.fogRT.erase(stamp, lx, ly);
         stamp.destroy();
       };
-      carve(this.player.x, this.player.y, this.player.charName.startsWith("Forest_Ranger") ? 500 : 410);
+      carve(this.player.x, this.player.y, (this.player.charName.startsWith("Forest_Ranger") ? 500 : 410) * vScale);
       for (const t of this.torches) if (t.lit) carve(t.x, t.lightY, 360);
       for (const cf of this.campfires) carve(cf.x, cf.y, 260);
       for (const rm of this.rooms) {
@@ -1301,7 +1495,7 @@ class DungeonScene extends Phaser.Scene {
       for (let c = 0; c < MAP_COLS; c++) {
         if (fogEnabled && !this.exploredGrid[r][c]) continue;
         const t = this.mapGrid[r][c];
-        mCtx.fillStyle = t === 1 ? "#334155" : t === 2 ? "#0284c7" : t === 3 ? "#a16207" : t === 4 ? "#ea580c" : "#1e293b";
+        mCtx.fillStyle = t === 1 ? "#334155" : t === 2 ? "#0284c7" : t === 3 ? "#a16207" : t === 4 ? "#ea580c" : t === 5 ? "#4d381e" : t === 6 ? "#fbbf24" : t === 7 ? "#4c1d95" : t === 8 ? "#c2410c" : "#1e293b";
         mCtx.fillRect(c * cw, r * ch, cw + 0.5, ch + 0.5);
       }
     }
@@ -1317,6 +1511,15 @@ class DungeonScene extends Phaser.Scene {
       mCtx.beginPath();
       mCtx.arc((this.portal.x / WORLD_W) * minimapCanvas.width, (this.portal.y / WORLD_H) * minimapCanvas.height, 4, 0, Math.PI * 2);
       mCtx.fill();
+    }
+    for (const cw of this.crackedWalls) {
+      if (!cw.broken && Math.hypot(cw.wx + TILE / 2 - tx, cw.wy + TILE / 2 - ty) <= rad + 48) {
+        cw.broken = true;
+        cw.gfx.destroy();
+        this.mapGrid[cw.r][cw.c] = 0;
+        this.spawnHitVfx(cw.wx + TILE / 2, cw.wy + TILE / 2, 70, 0xfbbf24);
+        showBanner("💥 Đã phá vỡ bức tường nứt bí mật!", 2000);
+      }
     }
     for (const e of this.enemies) {
       if (e.dead) continue;
@@ -1380,15 +1583,17 @@ document.getElementById("restart-btn").addEventListener("click", () => {
   activeScene?.startRun();
 });
 
-document.querySelectorAll(".map-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const id = Number(btn.dataset.map);
-    if (!id || id === currentMapId) return;
-    currentMapId = id;
-    document.querySelectorAll(".map-btn").forEach((b) => b.classList.toggle("active", Number(b.dataset.map) === id));
-    activeScene?.startRun();
-  });
-});
+const mapSelect = document.getElementById("map-select");
+const switchToMap = (id) => {
+  const clamped = Math.max(1, Math.min(10, Number(id) || 1));
+  if (clamped === currentMapId) return;
+  currentMapId = clamped;
+  mapSelect.value = String(clamped);
+  activeScene?.startRun();
+};
+mapSelect.addEventListener("change", (e) => switchToMap(e.target.value));
+document.getElementById("prev-map-btn").addEventListener("click", () => switchToMap(currentMapId - 1));
+document.getElementById("next-map-btn").addEventListener("click", () => switchToMap(currentMapId + 1));
 
 document.getElementById("export-map-btn").addEventListener("click", () => {
   if (!activeScene) return;

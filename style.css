@@ -151,31 +151,36 @@ body {
 
 .map-switch {
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 4px;
   pointer-events: auto;
 }
 
-.map-btn {
+.map-nav-btn {
   background: #1f2937;
   color: #cbd5e1;
   border: 1px solid #374151;
   border-radius: 6px;
-  padding: 4px 10px;
-  font-size: 12px;
-  font-weight: 600;
+  padding: 4px 8px;
+  font-size: 11px;
   cursor: pointer;
-  pointer-events: auto;
-  transition: all 0.15s;
 }
 
-.map-btn:hover {
+.map-nav-btn:hover {
   background: #374151;
+  color: #fbbf24;
 }
 
-.map-btn.active {
-  background: #0ea5e9;
-  border-color: #38bdf8;
-  color: #fff;
+#map-select {
+  background: #0f172a;
+  color: #38bdf8;
+  border: 1px solid #0ea5e9;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  outline: none;
 }
 
 #minimap-panel {
