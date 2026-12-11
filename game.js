@@ -1467,26 +1467,6 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
     5: { imgKey: "chestT5", label: "Rương Đỏ Rực [F]", color: "#f87171", glow: "rgba(239, 68, 68, 0.56)", size: 88 },
   };
 
-  // Light nearby unlit wall torch with [F]
-  for (const t of torches) {
-    if (!t.lit && Math.hypot(player.x - t.x, player.y - t.y) < 115) {
-      t.lit = true;
-      addFloatingText(t.x, t.y - 26, "🔥 Đã bật đuốc!", "#fbbf24", 1.15);
-      spawnHitSparks(t.x, t.y - 12, "#fb923c", 10);
-      revealAround(t.x, t.lightY, 4);
-
-      const roomTorches = torches.filter((x) => x.roomIdx === t.roomIdx);
-      if (roomTorches.length > 0 && roomTorches.every((x) => x.lit)) {
-        const rm = rooms[t.roomIdx];
-        if (rm) {
-          rm.lit = true;
-          showBanner(`✨ Đã thắp sáng toàn bộ ${rm.name}!`, 2400);
-        }
-      }
-      return;
-    }
-  }
-
   for (const c of chests) {
     const tier = c.tier || 1;
     const tv = TIER_VISUAL[tier];
@@ -1967,21 +1947,21 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
     for (const b of braziers) {
       carveSoftCircle(b.x, b.y, 260);
     }
-    // If all torches in a room are lit, illuminate the entire room smoothly!
+    // If all torches in a room are lit, illuminate the entire room with a smooth circular falloff into corridors
     for (const rm of rooms) {
       if (!rm.lit) continue;
-      const rx = rm.c1 * TILE - viewX - 48;
-      const ry = rm.r1 * TILE - viewY - 48;
-      const rw = (rm.c2 - rm.c1 + 1) * TILE + 96;
-      const rh = (rm.r2 - rm.r1 + 1) * TILE + 96;
-      const rcx = rx + rw / 2;
-      const rcy = ry + rh / 2;
-      const maxR = Math.hypot(rw, rh) * 0.55;
-      const rg = lCtx.createRadialGradient(rcx, rcy, maxR * 0.4, rcx, rcy, maxR);
+      const rcx = ((rm.c1 + rm.c2 + 1) * 0.5) * TILE - viewX;
+      const rcy = ((rm.r1 + rm.r2 + 1) * 0.5) * TILE - viewY;
+      const rw = (rm.c2 - rm.c1 + 1) * TILE;
+      const rh = (rm.r2 - rm.r1 + 1) * TILE;
+      const maxR = Math.hypot(rw, rh) * 0.65;
+      const rg = lCtx.createRadialGradient(rcx, rcy, maxR * 0.48, rcx, rcy, maxR);
       rg.addColorStop(0, "rgba(0, 0, 0, 1)");
       rg.addColorStop(1, "rgba(0, 0, 0, 0)");
       lCtx.fillStyle = rg;
-      lCtx.fillRect(rx, ry, rw, rh);
+      lCtx.beginPath();
+      lCtx.arc(rcx, rcy, maxR, 0, Math.PI * 2);
+      lCtx.fill();
     }
 
     ctx.drawImage(lightCanvas, 0, 0);
