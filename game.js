@@ -304,9 +304,9 @@ class SpriteAnimator {
     ctx.translate(x, y);
     if (!facingRight) ctx.scale(-1, 1);
 
-    ctx.fillStyle = "rgba(0, 0, 0, 0.44)";
+    ctx.fillStyle = "rgba(0, 0, 0, 0.48)";
     ctx.beginPath();
-    ctx.ellipse(0, h * 0.34, w * 0.24, h * 0.08, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, h * 0.21, w * 0.145, h * 0.042, 0, 0, Math.PI * 2);
     ctx.fill();
 
     if (flash) {
@@ -1477,9 +1477,9 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
     }
   }
 
-  // Pass 2: Unified Stone Wall Mass + South Brick Facade + Seamless Perimeter Bevels & Corners
+  // Pass 2: Y-Sorted Wall Rows + Torches + Entities (walls cleanly occlude characters & shadows behind them!)
   const capH = 34; // Top stone roof lip above south-facing brick facade
-  for (let r = startR; r <= endR; r++) {
+  const drawWallRow = (r) => {
     for (let c = startC; c <= endC; c++) {
       if (!isWall(r, c)) continue;
       const wx = c * TILE;
@@ -1494,17 +1494,14 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
       const swFloor = !isWall(r + 1, c - 1);
       const seFloor = !isWall(r + 1, c + 1);
 
-      // 1. Solid continuous stone wall-top (world-space pattern = zero tile seams, zero black gaps!)
       ctx.fillStyle = wallTopPattern || "#1c2230";
       ctx.fillRect(wx, wy, TILE + 1, TILE + 1);
 
-      // Subtle depth tint on deep interior walls (surrounded on all 8 sides) so rooms pop
       if (!nFloor && !sFloor && !wFloor && !eFloor && !nwFloor && !neFloor && !swFloor && !seFloor) {
         ctx.fillStyle = "rgba(5, 7, 12, 0.42)";
         ctx.fillRect(wx, wy, TILE + 1, TILE + 1);
       }
 
-      // 2. South-facing brick facade (ONLY when floor is directly below)
       if (sFloor) {
         if (wallImg) {
           const srcY = Math.floor(wallImg.height * 0.36);
@@ -1514,31 +1511,25 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
           ctx.fillStyle = "#333d4f";
           ctx.fillRect(wx, wy + capH, TILE + 1, TILE - capH);
         }
-        // Top lip bevel & ink line between wall-top and brick facade
         ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
         ctx.fillRect(wx, wy + capH - 6, TILE + 1, 3);
         ctx.fillStyle = "#090c12";
         ctx.fillRect(wx, wy + capH - 3, TILE + 1, 3);
-        // Bottom ink line where brick meets floor
         ctx.fillRect(wx, wy + TILE - 4, TILE + 1, 4);
       }
 
-      // 3. Clean 2.5D edge bevels + bold ink outlines ONLY where wall meets floor
-      // Top edge (floor is north -> wall rises up from floor)
       if (nFloor) {
         ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
         ctx.fillRect(wx, wy + 4, TILE + 1, 4);
         ctx.fillStyle = "#090c12";
         ctx.fillRect(wx, wy, TILE + 1, 4);
       }
-      // Left edge (floor is west)
       if (wFloor) {
         ctx.fillStyle = "rgba(255, 255, 255, 0.10)";
         ctx.fillRect(wx + 4, wy, 4, TILE + 1);
         ctx.fillStyle = "#090c12";
         ctx.fillRect(wx, wy, 4, TILE + 1);
       }
-      // Right edge (floor is east)
       if (eFloor) {
         ctx.fillStyle = "rgba(0, 0, 0, 0.25)";
         ctx.fillRect(wx + TILE - 8, wy, 4, TILE + 1);
@@ -1546,17 +1537,14 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
         ctx.fillRect(wx + TILE - 4, wy, 4, TILE + 1);
       }
 
-      // 4. Clean 4x4 ink corner caps on diagonal inner corners so outline never breaks
       ctx.fillStyle = "#090c12";
       if (nwFloor && !nFloor && !wFloor) ctx.fillRect(wx, wy, 4, 4);
       if (neFloor && !nFloor && !eFloor) ctx.fillRect(wx + TILE - 4, wy, 4, 4);
       if (swFloor && !sFloor && !wFloor) ctx.fillRect(wx, wy + TILE - 4, 4, 4);
       if (seFloor && !sFloor && !eFloor) ctx.fillRect(wx + TILE - 4, wy + TILE - 4, 4, 4);
     }
-  }
 
-  // Ornate Iron Wall Torches with Multi-Tongue Cel Fire & Embers
-  for (let r = startR; r <= endR; r++) {
+    // Wall torches mounted on this row's south-facing brick facade
     for (let c = startC; c <= endC; c++) {
       if (isWall(r, c) && !isWall(r + 1, c) && c % 3 === 1) {
         const tx = c * TILE + TILE / 2;
@@ -1564,8 +1552,6 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
 
         ctx.save();
         ctx.translate(tx, ty);
-
-        // Iron wall sconce backplate
         ctx.fillStyle = "#334155";
         ctx.strokeStyle = "#090c12";
         ctx.lineWidth = 2.5;
@@ -1574,14 +1560,12 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
         ctx.fill();
         ctx.stroke();
 
-        // Wooden torch shaft
         ctx.fillStyle = "#78350f";
         ctx.beginPath();
         ctx.roundRect(-3.5, -6, 7, 22, 2);
         ctx.fill();
         ctx.stroke();
 
-        // Iron collar & burning pitch head
         ctx.fillStyle = "#475569";
         ctx.fillRect(-5.5, -9, 11, 5);
         ctx.strokeRect(-5.5, -9, 11, 5);
@@ -1595,16 +1579,20 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
         drawCelFlame(ctx, tx, ty - 10, 0.72, c * 1.9 + r, globalTime);
       }
     }
-  }
+  };
 
-  // Entities sorted by Y
   const drawables = [];
+  for (let r = startR; r <= endR; r++) {
+    drawables.push({ y: r * TILE + 8, kind: "wallRow", r });
+  }
   if (player) drawables.push({ y: player.y, kind: "player", ref: player });
   for (const e of enemies) drawables.push({ y: e.y, kind: "enemy", ref: e });
   drawables.sort((a, b) => a.y - b.y);
 
   for (const item of drawables) {
-    if (item.kind === "player") {
+    if (item.kind === "wallRow") {
+      drawWallRow(item.r);
+    } else if (item.kind === "player") {
       const cfg = CHAR_CONFIG[player.charName];
       player.animator.draw(ctx, player.x, player.y, cfg.scale, player.facingRight, player.flashTimer > 0);
     } else {
