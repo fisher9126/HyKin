@@ -2,8 +2,6 @@ const canvas = document.getElementById("game-canvas");
 let ctx = canvas.getContext("2d");
 const minimapCanvas = document.getElementById("minimap-canvas");
 const mCtx = minimapCanvas.getContext("2d");
-const lightCanvas = document.createElement("canvas");
-const lCtx = lightCanvas.getContext("2d");
 
 const TILE = 96;
 const MAP_COLS = 40;
@@ -68,8 +66,6 @@ let lastTime = performance.now();
 function resizeCanvas() {
   canvas.width = window.innerWidth;
   canvas.height = window.innerHeight;
-  lightCanvas.width = canvas.width;
-  lightCanvas.height = canvas.height;
 }
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();
@@ -152,72 +148,17 @@ function isWallAtWorld(wx, wy) {
   return mapGrid[r][c] === 1;
 }
 
-  // Fast 2D Grid DDA Raycast: light stops at walls/pillars (never passes through!)
-function castLightRay(ox, oy, angle, maxDist, markExplored = false) {
-  const dx = Math.cos(angle);
-  const dy = Math.sin(angle);
-
-  let mapX = Math.floor(ox / TILE);
-  let mapY = Math.floor(oy / TILE);
-
-  const deltaDistX = dx === 0 ? 1e9 : Math.abs(TILE / dx);
-  const deltaDistY = dy === 0 ? 1e9 : Math.abs(TILE / dy);
-
-  let stepX, sideDistX;
-  if (dx < 0) {
-    stepX = -1;
-    sideDistX = ((ox - mapX * TILE) / TILE) * deltaDistX;
-  } else {
-    stepX = 1;
-    sideDistX = (((mapX + 1) * TILE - ox) / TILE) * deltaDistX;
-  }
-
-  let stepY, sideDistY;
-  if (dy < 0) {
-    stepY = -1;
-    sideDistY = ((oy - mapY * TILE) / TILE) * deltaDistY;
-  } else {
-    stepY = 1;
-    sideDistY = (((mapY + 1) * TILE - oy) / TILE) * deltaDistY;
-  }
-
-  let dist = 0;
-  for (let i = 0; i < 24; i++) {
-    if (sideDistX < sideDistY) {
-      dist = sideDistX;
-      sideDistX += deltaDistX;
-      mapX += stepX;
-    } else {
-      dist = sideDistY;
-      sideDistY += deltaDistY;
-      mapY += stepY;
-    }
-
-    if (dist >= maxDist) {
-      dist = maxDist;
-      break;
-    }
-    if (mapY < 0 || mapY >= MAP_ROWS || mapX < 0 || mapX >= MAP_COLS) {
-      break;
-    }
-    if (markExplored) exploredGrid[mapY][mapX] = true;
-    if (mapGrid[mapY][mapX] === 1) {
-      // Allow a slight 14px edge illumination on the wall face itself, blocking everything behind
-      dist = Math.min(maxDist, dist + 14);
-      break;
-    }
-  }
-
-  return { x: ox + dx * dist, y: oy + dy * dist };
-}
-
 function revealAround(wx, wy, radiusTiles = 5) {
   const pc = Math.floor(wx / TILE);
   const pr = Math.floor(wy / TILE);
-  if (pr >= 0 && pr < MAP_ROWS && pc >= 0 && pc < MAP_COLS) exploredGrid[pr][pc] = true;
-  const maxDist = radiusTiles * TILE;
-  for (let i = 0; i < 48; i++) {
-    castLightRay(wx, wy, (i * Math.PI * 2) / 48, maxDist, true);
+  for (let r = pr - radiusTiles; r <= pr + radiusTiles; r++) {
+    for (let c = pc - radiusTiles; c <= pc + radiusTiles; c++) {
+      if (r >= 0 && r < MAP_ROWS && c >= 0 && c < MAP_COLS) {
+        if ((r - pr) * (r - pr) + (c - pc) * (c - pc) <= radiusTiles * radiusTiles) {
+          exploredGrid[r][c] = true;
+        }
+      }
+    }
   }
 }
 
@@ -1933,63 +1874,16 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
 
   ctx.restore();
 
-  // Raycasted Wall-Occluded Lighting & Fog of War (light CANNOT pass through walls!)
+  // Tactical Fog of War (smooth radial gradient)
   if (!isExport && fogEnabled && player) {
-    if (lightCanvas.width !== viewW || lightCanvas.height !== viewH) {
-      lightCanvas.width = viewW;
-      lightCanvas.height = viewH;
-    }
-
-    lCtx.globalCompositeOperation = "source-over";
-    lCtx.clearRect(0, 0, viewW, viewH);
-    lCtx.fillStyle = "rgba(4, 6, 12, 0.92)";
-    lCtx.fillRect(0, 0, viewW, viewH);
-
-    lCtx.globalCompositeOperation = "destination-out";
-
-    const carveLightSource = (lx, ly, radius, rays = 96) => {
-      if (lx + radius < viewX || lx - radius > viewX + viewW || ly + radius < viewY || ly - radius > viewY + viewH) {
-        return;
-      }
-      lCtx.save();
-      lCtx.beginPath();
-      for (let i = 0; i < rays; i++) {
-        const ang = (i * Math.PI * 2) / rays;
-        const hit = castLightRay(lx, ly, ang, radius, false);
-        const sx = hit.x - viewX;
-        const sy = hit.y - viewY;
-        if (i === 0) lCtx.moveTo(sx, sy);
-        else lCtx.lineTo(sx, sy);
-      }
-      lCtx.closePath();
-      lCtx.clip();
-
-      const cx = lx - viewX;
-      const cy = ly - viewY;
-      const grad = lCtx.createRadialGradient(cx, cy, radius * 0.22, cx, cy, radius);
-      grad.addColorStop(0, "rgba(0, 0, 0, 1)");
-      grad.addColorStop(0.65, "rgba(0, 0, 0, 0.85)");
-      grad.addColorStop(1, "rgba(0, 0, 0, 0)");
-      lCtx.fillStyle = grad;
-      lCtx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
-      lCtx.restore();
-    };
-
-    // Player vision cone / radial LOS
-    const playerRadius = player.charName.startsWith("Forest_Ranger") ? 490 : 410;
-    carveLightSource(player.x, player.y, playerRadius, 144);
-
-    // Permanently lit wall torches (activated with F)
-    for (const t of torches) {
-      if (t.lit) carveLightSource(t.x, t.lightY, 310, 84);
-    }
-
-    // Room campfires
-    for (const b of braziers) {
-      carveLightSource(b.x, b.y, 330, 84);
-    }
-
-    ctx.drawImage(lightCanvas, 0, 0);
+    const px = player.x - viewX;
+    const py = player.y - viewY;
+    const radius = player.charName.startsWith("Forest_Ranger") ? 480 : 390;
+    const grad = ctx.createRadialGradient(px, py, radius * 0.45, px, py, radius);
+    grad.addColorStop(0, "rgba(0, 0, 0, 0)");
+    grad.addColorStop(1, "rgba(6, 8, 12, 0.86)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, viewW, viewH);
   }
 
   if (!isExport) drawMinimap();
