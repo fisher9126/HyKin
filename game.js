@@ -1340,9 +1340,18 @@ function drawCelFlame(ctx, x, y, scale, seed, time) {
 }
 
 function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = canvas.height, isExport = false) {
-  if (!isExport) ctx.clearRect(0, 0, viewW, viewH);
+  if (!isExport) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+    ctx.filter = "none";
+    ctx.clearRect(0, 0, viewW, viewH);
+    ctx.fillStyle = "#0b0d12";
+    ctx.fillRect(0, 0, viewW, viewH);
+  }
 
   ctx.save();
+  try {
   const sx = !isExport && shakeTimer > 0 ? (Math.random() - 0.5) * 2 * shakeMag : 0;
   const sy = !isExport && shakeTimer > 0 ? (Math.random() - 0.5) * 2 * shakeMag : 0;
   ctx.translate(-viewX + sx, -viewY + sy);
@@ -1872,7 +1881,9 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
     ctx.restore();
   }
 
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 
   // Tactical Fog of War (smooth radial gradient)
   if (!isExport && fogEnabled && player) {
