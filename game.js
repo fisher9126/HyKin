@@ -253,6 +253,9 @@ async function loadAssets() {
     trapsSheet: "assets/chibi_map/traps_sheet.jpg",
     woodClosedHd: "assets/chibi_map/chest_wood_closed_hd.jpg",
     woodOpenHd: "assets/chibi_map/chest_wood_open_hd.jpg",
+    waterAnim: "assets/chibi_map/water_anim.jpg",
+    lavaAnim: "assets/chibi_map/lava_anim.jpg",
+    fireAnim: "assets/chibi_map/fire_anim.jpg",
   };
   for (const [key, src] of Object.entries(mapFiles)) {
     tasks.push(
@@ -431,6 +434,41 @@ async function loadAssets() {
   if (mapImages.woodOpenHd) {
     const wo = mapImages.woodOpenHd;
     mapImages.chestOpenT1 = sliceAndKeyCell(wo, 0, 0, wo.width, wo.height, "green");
+  }
+  if (mapImages.waterAnim) {
+    const wa = mapImages.waterAnim;
+    const cw = wa.width / 4;
+    const ch = Math.min(wa.height, cw);
+    mapImages.waterFrames = [];
+    for (let i = 0; i < 4; i++) {
+      const c = document.createElement("canvas");
+      c.width = TILE;
+      c.height = TILE;
+      c.getContext("2d").drawImage(wa, i * cw, 0, cw, ch, 0, 0, TILE, TILE);
+      mapImages.waterFrames.push(c);
+    }
+  }
+  if (mapImages.lavaAnim) {
+    const la = mapImages.lavaAnim;
+    const cw = la.width / 4;
+    const ch = Math.min(la.height, cw);
+    mapImages.lavaFrames = [];
+    for (let i = 0; i < 4; i++) {
+      const c = document.createElement("canvas");
+      c.width = TILE;
+      c.height = TILE;
+      c.getContext("2d").drawImage(la, i * cw, 0, cw, ch, 0, 0, TILE, TILE);
+      mapImages.lavaFrames.push(c);
+    }
+  }
+  if (mapImages.fireAnim) {
+    const fa = mapImages.fireAnim;
+    const fw = fa.width / 4;
+    const fh = fa.height;
+    mapImages.fireFrames = [];
+    for (let i = 0; i < 4; i++) {
+      mapImages.fireFrames.push(sliceAndKeyCell(fa, i * fw, 0, fw, fh, "green"));
+    }
   }
 
   document.getElementById("loading-overlay").classList.add("hidden");
@@ -1513,36 +1551,28 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
 
       const isEastLavaBridge = (t === 3 && currentMapId === 2 && c >= 28);
       if (t === 2 || (t === 3 && !isEastLavaBridge)) {
-        // Deep underground water
-        ctx.fillStyle = "#0c4a6e";
-        ctx.fillRect(wx, wy, TILE + 1, TILE + 1);
-        ctx.fillStyle = "rgba(56, 189, 248, 0.22)";
-        const wave = Math.sin(globalTime * 2.5 + c + r * 0.7) * 6;
-        ctx.beginPath();
-        ctx.ellipse(wx + 48 + wave, wy + 34, 24, 6, 0, 0, Math.PI * 2);
-        ctx.ellipse(wx + 48 - wave, wy + 68, 18, 5, 0, 0, Math.PI * 2);
-        ctx.fill();
-        // Stone shore rim on edges touching floor
+        // Animated 4-frame cel-shaded underground water
+        if (mapImages.waterFrames) {
+          const wfIdx = Math.floor(globalTime * 4 + (c + r) * 0.25) % 4;
+          ctx.drawImage(mapImages.waterFrames[wfIdx], wx, wy, TILE + 1, TILE + 1);
+        } else {
+          ctx.fillStyle = "#0c4a6e";
+          ctx.fillRect(wx, wy, TILE + 1, TILE + 1);
+        }
         ctx.fillStyle = "#090c12";
         if (mapGrid[r - 1]?.[c] === 0) ctx.fillRect(wx, wy, TILE + 1, 5);
         if (mapGrid[r + 1]?.[c] === 0) ctx.fillRect(wx, wy + TILE - 5, TILE + 1, 5);
         if (mapGrid[r]?.[c - 1] === 0) ctx.fillRect(wx, wy, 5, TILE + 1);
         if (mapGrid[r]?.[c + 1] === 0) ctx.fillRect(wx + TILE - 5, wy, 5, TILE + 1);
       } else if (t === 4 || isEastLavaBridge) {
-        // Glowing bubbling lava
-        ctx.fillStyle = "#7f1d1d";
-        ctx.fillRect(wx, wy, TILE + 1, TILE + 1);
-        const pulse = 0.75 + Math.sin(globalTime * 3.5 + c * 1.3 + r) * 0.2;
-        ctx.fillStyle = `rgba(234, 88, 12, ${pulse})`;
-        ctx.beginPath();
-        ctx.ellipse(wx + 48, wy + 48, 34, 28, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#facc15";
-        const bx = wx + 48 + Math.sin(globalTime * 2 + r) * 12;
-        const by = wy + 48 + Math.cos(globalTime * 2 + c) * 10;
-        ctx.beginPath();
-        ctx.arc(bx, by, 7 + Math.sin(globalTime * 5 + c) * 2, 0, Math.PI * 2);
-        ctx.fill();
+        // Animated 4-frame cel-shaded bubbling molten lava
+        if (mapImages.lavaFrames) {
+          const lfIdx = Math.floor(globalTime * 4.5 + (c + r) * 0.3) % 4;
+          ctx.drawImage(mapImages.lavaFrames[lfIdx], wx, wy, TILE + 1, TILE + 1);
+        } else {
+          ctx.fillStyle = "#7f1d1d";
+          ctx.fillRect(wx, wy, TILE + 1, TILE + 1);
+        }
         ctx.fillStyle = "#090c12";
         if (mapGrid[r - 1]?.[c] === 0) ctx.fillRect(wx, wy, TILE + 1, 5);
         if (mapGrid[r + 1]?.[c] === 0) ctx.fillRect(wx, wy + TILE - 5, TILE + 1, 5);
@@ -1757,9 +1787,15 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
 
     if (mapImages.campfire) {
       const cf = mapImages.campfire;
-      const dh = 76 * flicker;
+      const dh = 74;
       const dw = dh * (cf.width / cf.height);
       ctx.drawImage(cf, -dw / 2, -dh * 0.72, dw, dh);
+    }
+    if (mapImages.fireFrames) {
+      const ff = mapImages.fireFrames[Math.floor(globalTime * 9 + b.x) % 4];
+      const fh = 58 * flicker;
+      const fw = fh * (ff.width / ff.height);
+      ctx.drawImage(ff, -fw / 2, -fh * 0.92, fw, fh);
     }
 
     // Rising embers
@@ -1902,9 +1938,15 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
 
         if (mapImages.wallTorch) {
           const wt = mapImages.wallTorch;
-          const dh = 56 * flicker;
+          const dh = 52;
           const dw = dh * (wt.width / wt.height);
           ctx.drawImage(wt, -dw / 2, -dh * 0.6, dw, dh);
+        }
+        if (mapImages.fireFrames) {
+          const ff = mapImages.fireFrames[Math.floor(globalTime * 10 + t.c) % 4];
+          const fh = 34 * flicker;
+          const fw = fh * (ff.width / ff.height);
+          ctx.drawImage(ff, -fw / 2, -fh * 0.95 - 8, fw, fh);
         }
       } else {
         // Unlit torch: dark iron sconce + unlit wooden torch head (no flame!)
