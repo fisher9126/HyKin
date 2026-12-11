@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Thị Trấn Hầm Ngục — ROMANTIC DUNGEON</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="hub.css" />
+</head>
+<body class="page-hub">
+  <!-- Full-Viewport Top-Down 2D Canvas Town Hub -->
+  <canvas id="marketCanvas" class="market-canvas" aria-label="Thị Trấn Hầm Ngục Top-Down 2D"></canvas>
+
+  <!-- Minimal Safe-Zone HUD (2 Top Corners Only) -->
+  <div id="hud-top">
+    <!-- Top-Left: Avatar, Name, Level, GDD Class, Standard/Hardcore (NO HP/STA) -->
+    <div class="hud-panel player-stats">
+      <div class="player-head-row">
+        <img id="hudAvatarImg" class="hud-avatar-img" src="assets/chars/Valkyrie_1.png" alt="Avatar nhân vật" />
+        <div class="player-title-wrap">
+          <div class="player-name-line">
+            <span class="char-badge" id="hudPlayerName">Mạo Hiểm Giả</span>
+            <span class="mode-pill" id="hudModeBadge">Standard</span>
+          </div>
+          <div class="char-sub" id="hudPlayerLevel">Lv. 1 · Hộ Vệ Thép</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top-Right: Pixel Currency Icons, Portal Countdown (Date.now), Sound & Menu -->
+    <div class="hud-right-group">
+      <div class="hud-panel run-info">
+        <div class="stat-pill" id="goldStatPill" title="Vàng Hầm Ngục">
+          <svg class="cartoon-icon cartoon-icon--coin" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true">
+            <defs>
+              <radialGradient id="coinG" cx="35%" cy="30%" r="70%">
+                <stop offset="0%" stop-color="#fef08a"/>
+                <stop offset="55%" stop-color="#f59e0b"/>
+                <stop offset="100%" stop-color="#92400e"/>
+              </radialGradient>
+            </defs>
+            <circle cx="16" cy="16" r="13" fill="url(#coinG)" stroke="#14121d" stroke-width="2.6"/>
+            <circle cx="16" cy="16" r="9.2" fill="none" stroke="#fef08a" stroke-width="1.4" opacity="0.8"/>
+            <path d="M16 9.5l1.9 4 4.4.6-3.2 3 .8 4.4-3.9-2.1-3.9 2.1.8-4.4-3.2-3 4.4-.6z" fill="#fef08a" stroke="#92400e" stroke-width="0.9"/>
+          </svg>
+          <span>Vàng:</span> <strong id="hudGoldValue">480</strong>
+        </div>
+        <div class="stat-pill" title="Phôi Thép Rèn">
+          <svg class="cartoon-icon" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true">
+            <defs>
+              <linearGradient id="steelG" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#f1f5f9"/>
+                <stop offset="50%" stop-color="#94a3b8"/>
+                <stop offset="100%" stop-color="#334155"/>
+              </linearGradient>
+            </defs>
+            <path d="M4 22l5-11h14l5 11z" fill="url(#steelG)" stroke="#14121d" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M9 11h14l-2.5 5h-9z" fill="#e2e8f0" opacity="0.85"/>
+          </svg>
+          <span>Thép:</span> <strong id="hudSteelValue">12</strong>
+        </div>
+        <div class="stat-pill" title="Bột Ma Thuật">
+          <svg class="cartoon-icon cartoon-icon--crystal" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true">
+            <defs>
+              <linearGradient id="dustG" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#f3e8ff"/>
+                <stop offset="45%" stop-color="#a855f7"/>
+                <stop offset="100%" stop-color="#4c1d95"/>
+              </linearGradient>
+            </defs>
+            <polygon points="16,3 25,13 16,29 7,13" fill="url(#dustG)" stroke="#14121d" stroke-width="2.5" stroke-linejoin="round"/>
+            <polygon points="16,3 20,13 16,24 12,13" fill="#e9d5ff" opacity="0.65"/>
+          </svg>
+          <span>Bột:</span> <strong id="hudDustValue">8</strong>
+        </div>
+        <div class="stat-pill stat-pill--portal" id="hudPortalPill">
+          <span class="portal-dot" aria-hidden="true"></span>
+          <span>Cổng:</span> <strong id="hudPortalTimer">Mở sau 04:00</strong>
+        </div>
+        <div class="stat-pill" id="hudClockPill" title="Thời gian & Mùa trong game">
+          <span class="time-orb" id="hudTimeOrb" aria-hidden="true"></span>
+          <strong id="hudGameClock">08:00</strong>
+          <span id="hudSeasonWeather" class="hud-season-tag">Xuân · Quang</span>
+        </div>
+      </div>
+
+      <button type="button" id="hubSfxToggle" class="hud-icon-btn" aria-pressed="false" aria-label="Bật hoặc tắt âm thanh" title="Âm thanh">
+        <span id="hubSfxIcon" aria-hidden="true">OFF</span>
+      </button>
+
+      <div class="hud-menu-wrap">
+        <button type="button" id="hubMenuBtn" class="hud-icon-btn" aria-expanded="false" aria-haspopup="menu" aria-label="Mở menu">
+          ☰
+        </button>
+        <div id="hubMenuDropdown" class="hud-dropdown" role="menu" hidden>
+          <button type="button" class="hud-dropdown__item" id="openSettingsBtn" role="menuitem">Cài đặt hiển thị</button>
+          <a href="guide.html" class="hud-dropdown__item" role="menuitem">Cẩm nang Hầm ngục</a>
+          <button type="button" class="hud-dropdown__item hud-dropdown__item--danger" id="hubLogoutBtn" role="menuitem">Đăng xuất</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top-Right Live Minimap (All 7 Stations + Portal Countdown) -->
+  <div id="minimap-panel" class="hud-panel">
+    <div class="minimap-title">
+      <span>BẢN ĐỒ THỊ TRẤN (7 ĐIỂM)</span>
+      <span id="minimapPortalTimer" class="minimap-portal-cd">04:00</span>
+    </div>
+    <canvas id="minimap-canvas" width="210" height="122"></canvas>
+    <div class="minimap-legend">
+      <span><i style="background:#a855f7"></i>Cổng</span>
+      <span><i style="background:#38bdf8"></i>Kho</span>
+      <span><i style="background:#f97316"></i>Rèn</span>
+      <span><i style="background:#c084fc"></i>Sách</span>
+      <span><i style="background:#ef4444"></i>Đấu</span>
+      <span><i style="background:#fbbf24"></i>Chợ</span>
+      <span><i style="background:#22c55e"></i>Quán</span>
+    </div>
+  </div>
+
+  <!-- Debug Panel (Visible ONLY when ?debug=1) -->
+  <div id="debugHud" class="hud-panel debug-hud" hidden>
+    <div class="debug-row">
+      <span>DEBUG · FPS: <strong id="debugFps">60</strong></span>
+      <button type="button" id="debugFastForwardBtn" class="btn-sm btn-sm--purple">Tua cổng (-12s)</button>
+      <button type="button" id="debugSpeedBtn" class="btn-sm btn-sm--ghost" aria-pressed="false">Tua ×10</button>
+    </div>
+    <div class="debug-row">
+      <label for="debugHourSlider">Giờ: <strong id="debugHourVal">08:00</strong></label>
+      <input type="range" id="debugHourSlider" min="0" max="23.9" step="0.25" value="8" />
+    </div>
+    <div class="debug-row">
+      <select id="debugSeasonSelect" class="debug-select" aria-label="Chọn mùa">
+        <option value="spring">Xuân</option>
+        <option value="summer">Hè</option>
+        <option value="autumn">Thu</option>
+        <option value="winter">Đông</option>
+      </select>
+      <select id="debugWeatherSelect" class="debug-select" aria-label="Chọn thời tiết">
+        <option value="clear">Quang đãng</option>
+        <option value="cloudy">Nhiều mây</option>
+        <option value="rain">Mưa</option>
+        <option value="storm">Bão</option>
+        <option value="snow">Tuyết rơi</option>
+        <option value="blizzard">Bão tuyết</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Bottom NPC Dialogue Box (Zooms camera slightly, typewriter text + 3 choices) -->
+  <div id="dialogueBox" class="dialogue-box" role="dialog" aria-labelledby="dialogueNpcName" hidden>
+    <div id="dialoguePortrait" class="npc-portrait-frame npc-blacksmith"></div>
+    <div class="dialogue-main">
+      <div class="dialogue-head">
+        <strong id="dialogueNpcName">Bram · Thợ Rèn</strong>
+        <button type="button" id="dialogueCloseBtn" class="controls-close" aria-label="Đóng hội thoại">×</button>
+      </div>
+      <p id="dialogueText" class="dialogue-text"></p>
+      <div id="dialogueChoices" class="dialogue-choices"></div>
+    </div>
+  </div>
+
+  <!-- Bottom-Right Controls Help (Auto-shown first time only, then collapses to "?") -->
+  <div class="help-dock">
+    <div id="controls-hud" class="hud-panel controls-popover" hidden>
+      <div class="controls-head">
+        <strong>Phím điều khiển</strong>
+        <button type="button" id="dismissControlsBtn" class="controls-close" title="Thu gọn thành nút ?">×</button>
+      </div>
+      <div><kbd>W A S D</kbd> Đi bộ 4 hướng</div>
+      <div><kbd>E</kbd> Nói chuyện NPC &amp; Vào trạm</div>
+      <div><kbd>Chuột trái</kbd> / <kbd>J</kbd> Thử đòn tại Đấu Trường</div>
+    </div>
+    <button type="button" id="helpToggleBtn" class="hud-icon-btn help-btn" aria-expanded="false" aria-label="Xem phím điều khiển" title="Phím điều khiển">?</button>
+  </div>
+
+  <!-- Mobile 4-Way D-Pad (Visible ONLY on touch devices: pointer: coarse) -->
+  <div class="mobile-controls" id="mobileControls" aria-label="Điều khiển cảm ứng">
+    <div class="dpad">
+      <button type="button" id="touchUp" class="touch-btn dpad-up" aria-label="Lên">▲</button>
+      <button type="button" id="touchLeft" class="touch-btn dpad-left" aria-label="Trái">◀</button>
+      <button type="button" id="touchDown" class="touch-btn dpad-down" aria-label="Xuống">▼</button>
+      <button type="button" id="touchRight" class="touch-btn dpad-right" aria-label="Phải">▶</button>
+    </div>
+    <button type="button" id="touchInteract" class="touch-btn touch-btn--action" aria-label="Tương tác" hidden>[E] Vào</button>
+  </div>
+
+  <!-- Dynamic Station Modal -->
+  <div class="modal-backdrop" id="stationModal" role="dialog" aria-modal="true" aria-labelledby="stationModalTitle" hidden>
+    <div class="parchment-modal parchment-modal--hub">
+      <header class="parchment-modal__head">
+        <div class="modal-npc-header">
+          <div id="stationNpcPortrait" class="npc-portrait-frame" hidden></div>
+          <div>
+            <h2 id="stationModalTitle" class="parchment-modal__title">Trạm Thị Trấn</h2>
+            <p id="stationModalSub" class="station-modal-sub"></p>
+          </div>
+        </div>
+        <button type="button" class="modal-close-btn" id="closeStationModal" aria-label="Đóng cửa sổ">✕</button>
+      </header>
+      <div class="parchment-modal__body" id="stationModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle" hidden>
+    <div class="parchment-modal">
+      <header class="parchment-modal__head">
+        <h2 id="settingsModalTitle" class="parchment-modal__title">Cài đặt Thị Trấn</h2>
+        <button type="button" class="modal-close-btn" id="closeSettingsModal" aria-label="Đóng">✕</button>
+      </header>
+      <div class="parchment-modal__body">
+        <div class="field-group">
+          <label for="seasonModeSelect" class="field-label">Chu kỳ mùa</label>
+          <select id="seasonModeSelect" class="field-input">
+            <option value="dayCycle">Đổi mùa mỗi ngày thật</option>
+            <option value="realMonth">Theo tháng thật của máy</option>
+          </select>
+        </div>
+        <div class="field-group" style="margin-top:10px;">
+          <label class="checkbox-label">
+            <input type="checkbox" id="optWeatherToggle" checked />
+            <span class="checkbox-box" aria-hidden="true"></span>
+            <span>Bật hiệu ứng thời tiết (mưa, tuyết, lá rơi)</span>
+          </label>
+          <label class="checkbox-label" style="margin-top:6px;">
+            <input type="checkbox" id="optLightningToggle" checked />
+            <span class="checkbox-box" aria-hidden="true"></span>
+            <span>Bật chớp sáng khi có bão (giới hạn an toàn)</span>
+          </label>
+          <label class="checkbox-label" style="margin-top:6px;">
+            <input type="checkbox" id="optAmbientAudioToggle" />
+            <span class="checkbox-box" aria-hidden="true"></span>
+            <span>Âm thanh môi trường (mưa, sấm)</span>
+          </label>
+        </div>
+        <div class="field-group" style="margin-top:12px;">
+          <label for="optSfxVolume" class="field-label">Âm lượng Hiệu ứng (SFX): <strong id="optSfxVolVal" class="num-tabular">70%</strong></label>
+          <input type="range" id="optSfxVolume" min="0" max="100" value="70" style="width:100%;" />
+        </div>
+        <div class="field-group" style="margin-top:8px;">
+          <label for="optAmbVolume" class="field-label">Âm lượng Môi trường: <strong id="optAmbVolVal" class="num-tabular">50%</strong></label>
+          <input type="range" id="optAmbVolume" min="0" max="100" value="50" style="width:100%;" />
+        </div>
+        <p class="modal-desc" style="margin-top: 12px;">
+          Thị trấn là vùng an toàn: di chuyển bằng <kbd>W A S D</kbd>, bấm <kbd>E</kbd> để nói chuyện với NPC, đổi nhân vật tại <strong>Quán Rượu Mạo Hiểm</strong>.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Central Plaza Auction Ticker & Arena 10s DPS Pill -->
+  <div id="auctionTicker" class="hud-panel auction-ticker" aria-label="Bảng tin Nhà Đấu Giá">
+    <span class="ticker-tag">CHỢ ĐEN 8%</span>
+    <div class="ticker-viewport">
+      <div class="ticker-track" id="tickerTrack">
+        Song Đao Tẩm Độc: 340 Vàng · Nỏ Đôi Hắc Ngân (Truyền thuyết): 950 Vàng · Sách Ma Pháp Cổ Đại (Thần thoại): 1450 Vàng · 10 Phôi Thép Tầng 8: 160 Vàng · Phí sàn giao dịch cố định 8%
+      </div>
+    </div>
+  </div>
+
+  <div id="arenaDpsBadge" class="hud-panel arena-dps-badge" hidden>
+    <span>Đấu Trường · DPS 10s: <strong id="arenaDpsVal">0</strong></span>
+    <small id="arenaDmgTotal">Tổng: 0 DMG</small>
+  </div>
+
+  <!-- Return from Dungeon Banner (?return=extract / ?return=wipe) -->
+  <div id="returnOverlay" class="return-overlay" role="status" aria-live="polite" hidden>
+    <div class="return-card" id="returnCard">
+      <span class="return-badge" id="returnBadge">RÚT LUI THÀNH CÔNG</span>
+      <h2 id="returnTitle">Trở về Thị Trấn An Toàn!</h2>
+      <p id="returnDesc"></p>
+      <div id="returnGoldRow" class="return-gold-row num-tabular">
+        <span id="returnGoldLabel">Tổng giá trị:</span>
+        <strong id="returnGoldTotal">0 Vàng</strong>
+      </div>
+      <div id="returnLootList" class="return-loot-list"></div>
+      <button type="button" id="closeReturnBtn" class="btn-bronze" style="margin-top:14px;">Tiếp tục</button>
+    </div>
+  </div>
+
+  <!-- Diablo/PoE-style Floating Item Comparison Tooltip -->
+  <div id="itemTooltip" class="item-tooltip" role="tooltip" hidden></div>
+
+  <!-- Flying Gold Coin Particle Layer -->
+  <div id="goldFlyLayer" class="gold-fly-layer" aria-hidden="true"></div>
+
+  <!-- Portal Transition Overlay -->
+  <div class="portal-transition" id="portalTransition" aria-hidden="true">
+    <div class="portal-transition__swirl"></div>
+    <div class="portal-transition__white"></div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="hub.js"></script>
+</body>
+</html>

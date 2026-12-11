@@ -3,107 +3,162 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>2D Extraction Dungeon Crawler — Sprite Prototype</title>
-  <link rel="stylesheet" href="style.css?v=19" />
+  <title>ROMANTIC DUNGEON — 2D Extraction Dungeon Crawler</title>
+  <meta name="description" content="Romantic Dungeon — Game 2D Extraction Dungeon Crawler: Lập tổ đội 1–4 người, chinh phục 10 tầng hầm ngục, rút lui qua Cổng Hư Không hoặc mất trắng." />
+  <link rel="stylesheet" href="styles.css" />
 </head>
-<body>
-  <div id="loading-overlay">
-    <div class="loader-box">
-      <h2>ĐANG TẢI SPRITE NHÂN VẬT...</h2>
-      <div class="progress-track">
-        <div id="progress-fill"></div>
-      </div>
-      <p id="loading-text">0%</p>
-    </div>
-  </div>
+<body data-page="landing">
+  <!-- Shared Sticky Header (Rendered/Hydrated by site.js) -->
+  <header class="site-header" id="siteHeader"></header>
+  <div class="mobile-drawer" id="mobileDrawer" hidden></div>
 
-  <div id="game-wrapper">
-    <div id="game-container"></div>
+  <!-- SECTION A: FULL-VIEWPORT HERO -->
+  <section id="hero" class="hero-section">
+    <div class="hero-bg" id="heroBg" aria-hidden="true"></div>
+    <div class="hero-overlay" aria-hidden="true"></div>
 
-    <!-- Top HUD -->
-    <div id="hud-top">
-      <div class="hud-panel player-stats">
-        <div class="char-badge" id="char-name">Valkyrie 1 (Hộ Vệ Thép)</div>
-        <div class="bar-row">
-          <span class="bar-label">HP</span>
-          <div class="bar-track hp-track"><div id="hp-fill"></div></div>
-          <span id="hp-text">150 / 150</span>
-        </div>
-        <div class="bar-row">
-          <span class="bar-label">STA</span>
-          <div class="bar-track sta-track"><div id="sta-fill"></div></div>
-          <span id="sta-text">100 / 100</span>
+    <div class="hero-content">
+      <div class="logo-stage">
+        <div class="stone-plaque" id="logoPlaque">
+          <h1 class="logo-3d" aria-label="ROMANTIC DUNGEON">
+            <span class="logo-3d__line">ROMANTIC</span>
+            <span class="logo-3d__line logo-3d__line--sub">DUNGEON</span>
+          </h1>
         </div>
       </div>
 
-      <div class="hud-panel run-info">
-        <div class="map-switch">
-          <button id="prev-map-btn" class="map-nav-btn" title="Tầng trước">◀</button>
-          <select id="map-select">
-            <option value="1">1. Tiền Sảnh Thành Cổ</option>
-            <option value="2">2. Đền Rừng Đổ Nát</option>
-            <option value="3">3. Phế Tích Ngập Nước</option>
-            <option value="4">4. Đầm Lầy Khí Độc</option>
-            <option value="5">5. Hầm Mộ Xương Trắng</option>
-            <option value="6">6. Ngục Tra Tấn</option>
-            <option value="7">7. Nghĩa Địa Tử Thần</option>
-            <option value="8">8. Lò Luyện Địa Ngục</option>
-            <option value="9">9. Thánh Đường Tà Giáo</option>
-            <option value="10">10. Vực Thẳm Hư Không</option>
-          </select>
-          <button id="next-map-btn" class="map-nav-btn" title="Tầng sau">▶</button>
+      <p class="hero-tagline">Săn báu vật. Mở cổng. Sống sót trở về.</p>
+
+      <a href="register.html" id="heroPlayBtn" class="btn-primary btn-primary--lg">CHƠI NGAY</a>
+
+      <p class="hero-sublink" id="heroSublink">
+        Đã có tài khoản? <a href="login.html">Đăng nhập</a>
+      </p>
+    </div>
+
+    <a href="#intro" class="scroll-cue" aria-label="Cuộn xuống xem giới thiệu">↓</a>
+  </section>
+
+  <!-- SECTION B: 3 CORE PILLARS -->
+  <section id="intro" class="landing-section">
+    <div class="container reveal">
+      <div class="section-head">
+        <h2 class="section-title">Hầm Ngục Sinh Tồn Rủi Ro Cao</h2>
+        <p class="section-desc">Mọi chuyến đi đều là ván cược giữa lòng tham và sự sống còn.</p>
+      </div>
+
+      <div class="pillars-grid">
+        <article class="pillar-card">
+          <div class="pillar-icon-wrap">
+            <span data-cartoon-icon="shield_tower" aria-hidden="true"></span>
+          </div>
+          <h3>Lập tổ đội 1–4 người</h3>
+          <p>Chinh chiến Solo, Duo hoặc Squad với chỉ số quái, cơ chế Gục ngã 30s và Tế đàn Hồi sinh riêng biệt.</p>
+        </article>
+
+        <article class="pillar-card">
+          <div class="pillar-icon-wrap">
+            <span data-cartoon-icon="key_darksilver" aria-hidden="true"></span>
+          </div>
+          <h3>10 tầng hầm ngục, 3 bậc rủi ro</h3>
+          <p>Từ Hầm đá Sơ cấp đến Phế tích Khí Độc và Vực Dung Nham — bản đồ ngẫu nhiên phủ Sương mù chiến thuật.</p>
+        </article>
+
+        <article class="pillar-card">
+          <div class="pillar-icon-wrap">
+            <span data-cartoon-icon="coin_bag" aria-hidden="true"></span>
+          </div>
+          <h3>Thoát hoặc mất trắng</h3>
+          <p>Niệm Cổng Dịch Chuyển để giữ trọn chiến lợi phẩm; tử trận ở chế độ Hardcore sẽ mất cả trang bị mang vào.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION C: 5 CLASSES CAROUSEL -->
+  <section id="classes" class="landing-section landing-section--alt">
+    <div class="container reveal">
+      <div class="section-head">
+        <h2 class="section-title">5 Lớp Nhân Vật</h2>
+        <p class="section-desc">Chọn vai trò phù hợp với tổ đội — di chuột vào từng kỹ năng để xem chi tiết.</p>
+      </div>
+
+      <div class="carousel-shell">
+        <div class="carousel-tabs" id="classCarouselTabs" role="tablist" aria-label="Chọn lớp nhân vật"></div>
+        <div class="carousel-stage" id="classCarouselStage"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION D: 4-STEP GAMEPLAY LOOP -->
+  <section id="how-to-play" class="landing-section">
+    <div class="container reveal">
+      <div class="section-head">
+        <h2 class="section-title">Cách Chơi — Vòng Lặp Sinh Tồn</h2>
+        <p class="section-desc">Bốn bước khép kín quyết định toàn bộ tiến trình phát triển nhân vật.</p>
+      </div>
+
+      <div class="loop-steps">
+        <div class="loop-card">
+          <span class="loop-card__num">1</span>
+          <div><span data-cartoon-icon="potion_hp" aria-hidden="true"></span></div>
+          <h3>Chuẩn bị tại Sảnh</h3>
+          <p>Lấy trang bị từ Kho đồ, rèn vũ khí, mua bình máu &amp; buff tại Quán Rượu.</p>
         </div>
-        <div class="stat-pill">💀 Hạ gục: <strong id="kill-count">0</strong></div>
-        <div class="stat-pill">🪙 Vàng: <strong id="gold-count">0</strong></div>
-        <div class="stat-pill">📦 Rương: <strong id="chest-count">0</strong></div>
-        <div class="stat-pill" id="portal-status">🌀 Cổng: Chờ mở</div>
+        <div class="loop-arrow" aria-hidden="true">→</div>
+
+        <div class="loop-card">
+          <span class="loop-card__num">2</span>
+          <div><span data-cartoon-icon="key_silver" aria-hidden="true"></span></div>
+          <h3>Vào cổng</h3>
+          <p>Chọn bậc tầng (1–10), xếp hàng chờ Cổng Hư Không mở theo đợt.</p>
+        </div>
+        <div class="loop-arrow" aria-hidden="true">→</div>
+
+        <div class="loop-card">
+          <span class="loop-card__num">3</span>
+          <div><span data-cartoon-icon="mace_spiked" aria-hidden="true"></span></div>
+          <h3>Khám phá &amp; Boss</h3>
+          <p>Vượt Fog of War, né Mimic, giải đố địa hình và hạ gục trùm tầng.</p>
+        </div>
+        <div class="loop-arrow" aria-hidden="true">→</div>
+
+        <div class="loop-card">
+          <span class="loop-card__num">4</span>
+          <div><span data-cartoon-icon="coin_stack" aria-hidden="true"></span></div>
+          <h3>Thoát hoặc Tử trận</h3>
+          <p>Niệm Cổng Dịch Chuyển giữ trọn chiến lợi phẩm hoặc mất trắng nếu gục ngã.</p>
+        </div>
+      </div>
+
+      <div class="greed-callout">
+        <strong>Cơ chế Lòng tham:</strong> Sau khi hạ Boss, bước tiếp xuống tầng sâu hơn mà không hồi bình máu để nhận <strong>+35% tỷ lệ rơi đồ Cam (Legendary) &amp; Đỏ (Mythic)</strong>.
       </div>
     </div>
+  </section>
 
-    <!-- Minimap -->
-    <div id="minimap-panel" class="hud-panel">
-      <div class="minimap-title">BẢN ĐỒ HẦM NGỤC</div>
-      <canvas id="minimap-canvas" width="200" height="150"></canvas>
-      <button id="export-map-btn" title="Tải ảnh toàn bộ bản đồ (PNG)">📸 Xuất ảnh Map</button>
-    </div>
-
-    <!-- Character Switcher -->
-    <div id="char-bar" class="hud-panel">
-      <span class="bar-title">Đổi Nhân Vật:</span>
-      <button class="char-btn active" data-char="Valkyrie_1">1. Valkyrie 1</button>
-      <button class="char-btn" data-char="Valkyrie_2">2. Valkyrie 2</button>
-      <button class="char-btn" data-char="Valkyrie_3">3. Valkyrie 3</button>
-      <button class="char-btn" data-char="Forest_Ranger_1">4. Ranger 1 (Cung)</button>
-      <button class="char-btn" data-char="Forest_Ranger_2">5. Ranger 2 (Cung)</button>
-      <button class="char-btn" data-char="Forest_Ranger_3">6. Ranger 3 (Cận chiến)</button>
-    </div>
-
-    <!-- Controls Legend -->
-    <div id="controls-hud" class="hud-panel">
-      <div><kbd>W A S D</kbd> Di chuyển</div>
-      <div><kbd>Chuột trái</kbd> / <kbd>J</kbd> Đánh / Bắn</div>
-      <div><kbd>Chuột phải</kbd> / <kbd>K</kbd> Ném kỹ năng</div>
-      <div><kbd>Shift</kbd> Lướt né (Stamina)</div>
-      <div><kbd>Q</kbd> Chiêu cuối (CD 8s)</div>
-      <div><kbd>F</kbd> Mở rương / Thoát cổng</div>
-      <div><kbd>L</kbd> Bật/Tắt sương mù</div>
-    </div>
-
-    <!-- Center Toast / Banner -->
-    <div id="banner-msg" class="hidden"></div>
-
-    <!-- Game Over / Extracted Modal -->
-    <div id="end-modal" class="hidden">
-      <div class="modal-box">
-        <h1 id="end-title">EXTRACTED!</h1>
-        <p id="end-subtitle">Bạn đã thoát khỏi hầm ngục an toàn.</p>
-        <div class="end-stats" id="end-stats"></div>
-        <button id="restart-btn">Chơi lại (New Run)</button>
+  <!-- SECTION E: NEWS & UPDATES -->
+  <section id="news" class="landing-section landing-section--alt">
+    <div class="container reveal">
+      <div class="section-head">
+        <h2 class="section-title">Tin Tức &amp; Cập Nhật</h2>
+        <p class="section-desc">Những thay đổi mới nhất tại Thị Trấn Hầm Ngục.</p>
       </div>
-    </div>
-  </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
-  <script src="game.js?v=21"></script>
+      <div class="news-grid" id="newsGrid"></div>
+    </div>
+  </section>
+
+  <!-- SECTION F: FINAL CTA BANNER -->
+  <section class="cta-banner reveal">
+    <h2>Cổng Hư Không đang chờ</h2>
+    <a href="register.html" id="bottomPlayBtn" class="btn-primary btn-primary--lg">CHƠI NGAY</a>
+  </section>
+
+  <!-- SECTION G: SHARED FOOTER -->
+  <footer class="site-footer" id="siteFooter"></footer>
+
+  <script src="data.js"></script>
+  <script src="site.js"></script>
 </body>
 </html>
