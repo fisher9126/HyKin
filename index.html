@@ -37,25 +37,8 @@
       </div>
 
       <div class="hud-panel run-info">
-        <div class="map-switch">
-          <button id="prev-map-btn" class="map-nav-btn" title="Tầng trước">◀</button>
-          <select id="map-select">
-            <option value="1">1. Hầm Ngục Bóng Tối</option>
-          </select>
-          <button id="next-map-btn" class="map-nav-btn" title="Tầng sau">▶</button>
-        </div>
         <div class="stat-pill">💀 Hạ gục: <strong id="kill-count">0</strong></div>
-        <div class="stat-pill">🪙 Vàng: <strong id="gold-count">0</strong></div>
-        <div class="stat-pill">📦 Rương: <strong id="chest-count">0</strong></div>
-        <div class="stat-pill" id="portal-status">🌀 Cổng: Chờ mở</div>
       </div>
-    </div>
-
-    <!-- Minimap -->
-    <div id="minimap-panel" class="hud-panel">
-      <div class="minimap-title">BẢN ĐỒ HẦM NGỤC</div>
-      <canvas id="minimap-canvas" width="200" height="150"></canvas>
-      <button id="export-map-btn" title="Tải ảnh toàn bộ bản đồ (PNG)">📸 Xuất ảnh Map</button>
     </div>
 
     <!-- Character Switcher -->
@@ -76,8 +59,6 @@
       <div><kbd>Chuột phải</kbd> / <kbd>K</kbd> Ném kỹ năng</div>
       <div><kbd>Shift</kbd> Lướt né (Stamina)</div>
       <div><kbd>Q</kbd> Chiêu cuối (CD 8s)</div>
-      <div><kbd>F</kbd> Mở rương / Thoát cổng</div>
-      <div><kbd>L</kbd> Bật/Tắt sương mù</div>
     </div>
 
     <!-- Center Toast / Banner -->
@@ -95,6 +76,6 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
-  <script src="game.js?v=23"></script>
+  <script src="game.js?v=24"></script>
 </body>
 </html>
