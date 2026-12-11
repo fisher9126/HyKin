@@ -173,6 +173,13 @@ class DungeonScene extends Phaser.Scene {
     this.load.image("raw_floor", "assets/chibi_map/floor_tile.jpg");
     this.load.image("raw_wall", "assets/chibi_map/wall_block.jpg");
     this.load.image("raw_wall_top", "assets/chibi_map/wall_top.jpg");
+    this.load.image("raw_floor_forest", "assets/chibi_map/biomes/floor_forest.jpg");
+    this.load.image("raw_floor_swamp", "assets/chibi_map/biomes/floor_swamp.jpg");
+    this.load.image("raw_floor_crypt", "assets/chibi_map/biomes/floor_crypt.jpg");
+    this.load.image("raw_floor_torture", "assets/chibi_map/biomes/floor_torture.jpg");
+    this.load.image("raw_floor_hell", "assets/chibi_map/biomes/floor_hell.jpg");
+    this.load.image("raw_wall_forest", "assets/chibi_map/biomes/wall_forest_front.jpg");
+    this.load.image("raw_wall_torture", "assets/chibi_map/biomes/wall_torture_front.jpg");
     this.load.image("raw_portal", "assets/chibi_map/portal_vfx.jpg");
     this.load.image("raw_props_v2", "assets/chibi_map/dungeon_props_v2.jpg");
     this.load.image("raw_traps", "assets/chibi_map/traps_sheet.jpg");
@@ -267,6 +274,8 @@ class DungeonScene extends Phaser.Scene {
       this.textures.addCanvas(`fire_${i}`, sliceAndKeyCell(fa, i * ffw, 0, ffw, ffh, "green"));
     }
 
+    this.buildBiomeTextures();
+
     // 3. Queue all character animation frames from manifest
     const manifest = this.cache.json.get("manifest");
     const frameKeys = [];
@@ -335,10 +344,25 @@ class DungeonScene extends Phaser.Scene {
     const floorTint = parseInt(mapData.floorTint || "0xffffff", 16);
     const wallTint = parseInt(mapData.wallTint || "0xffffff", 16);
 
-    // 1. Floor Layer (seamless TileSprite with per-biome tint)
-    this.floorSprite = this.add.tileSprite(WORLD_W / 2, WORLD_H / 2, WORLD_W, WORLD_H, "raw_floor");
-    this.floorSprite.setTileScale(288 / this.textures.get("raw_floor").getSourceImage().width);
-    this.floorSprite.setTint(floorTint);
+    // 1. Floor Layer (seamless TileSprite with authentic per-biome CraftPix-style texture)
+    const BIOME_TEX = {
+      1: { floor: "raw_floor", wall: "raw_wall", wallTop: "raw_wall_top" },
+      2: { floor: "raw_floor_forest", wall: "raw_wall_forest", wallTop: "wall_top_forest" },
+      3: { floor: "raw_floor_swamp", wall: "wall_swamp", wallTop: "wall_top_swamp" },
+      4: { floor: "raw_floor_swamp", wall: "wall_swamp", wallTop: "wall_top_swamp" },
+      5: { floor: "raw_floor_crypt", wall: "wall_crypt", wallTop: "wall_top_crypt" },
+      6: { floor: "raw_floor_torture", wall: "raw_wall_torture", wallTop: "wall_top_torture" },
+      7: { floor: "raw_floor_crypt", wall: "wall_crypt", wallTop: "wall_top_crypt" },
+      8: { floor: "raw_floor_hell", wall: "wall_hell", wallTop: "wall_top_hell" },
+      9: { floor: "floor_abyss", wall: "wall_abyss", wallTop: "wall_top_abyss" },
+      10: { floor: "floor_abyss", wall: "wall_abyss", wallTop: "wall_top_abyss" },
+    };
+    const bTex = BIOME_TEX[currentMapId] || BIOME_TEX[1];
+    this.floorSprite = this.add.tileSprite(WORLD_W / 2, WORLD_H / 2, WORLD_W, WORLD_H, bTex.floor);
+    this.floorSprite.setTileScale(288 / this.textures.get(bTex.floor).getSourceImage().width);
+    if (currentMapId === 3) this.floorSprite.setTint(0xd8e8f8);
+    else if (currentMapId === 7) this.floorSprite.setTint(0xc8d0dc);
+    else if (currentMapId === 10) this.floorSprite.setTint(0xd8c8f0);
     this.floorSprite.setDepth(-100);
 
     // Biome floor details: moss, mud, void chasms, rising lava, bridges
@@ -380,22 +404,27 @@ class DungeonScene extends Phaser.Scene {
           const sp = this.add.image(wx + TILE / 2, wy + TILE / 2, "lava_0").setDisplaySize(TILE + 1, TILE + 1).setDepth(-85);
           this.lavaSprites.push({ sp, c, r });
         } else if (t === 5) {
-          // Swamp Mud Mire
-          bridgeGfx.fillStyle(0x3f2e18, 0.88).fillRect(wx, wy, TILE + 1, TILE + 1);
-          bridgeGfx.fillStyle(0x1f2912, 0.5).fillEllipse(wx + 48, wy + 48, 64, 42);
+          // Swamp Mud Mire (multi-layered organic mud puddle)
+          bridgeGfx.fillStyle(0x271c0e, 0.92).fillEllipse(wx + 48, wy + 48, 86, 74);
+          bridgeGfx.fillStyle(0x3f2e18, 0.85).fillEllipse(wx + 44, wy + 46, 68, 52);
+          bridgeGfx.fillStyle(0x4d7c0f, 0.35).fillEllipse(wx + 56, wy + 52, 34, 22);
+          bridgeGfx.lineStyle(2, 0x090c12, 0.7).strokeEllipse(wx + 48, wy + 48, 86, 74);
         } else if (t === 6) {
           // Cracked Breakable Illusory Wall
           const cg = this.add.graphics().setDepth(r * TILE + 8);
-          cg.fillStyle(0x334155, 1).lineStyle(3, 0x090c12, 1).fillRect(wx, wy, TILE, TILE).strokeRect(wx, wy, TILE, TILE);
-          cg.lineStyle(3, 0xfbbf24, 0.85);
+          cg.fillStyle(0x27303f, 1).lineStyle(3, 0x090c12, 1).fillRect(wx, wy, TILE, TILE).strokeRect(wx, wy, TILE, TILE);
+          cg.fillStyle(0x334155, 1).fillRect(wx + 6, wy + 6, TILE - 12, TILE - 22);
+          cg.lineStyle(3, 0xfbbf24, 0.9);
           cg.lineBetween(wx + 18, wy + 12, wx + 54, wy + 48);
           cg.lineBetween(wx + 54, wy + 48, wx + 32, wy + 82);
           cg.lineBetween(wx + 54, wy + 48, wx + 80, wy + 68);
           this.crackedWalls.push({ r, c, wx, wy, gfx: cg, broken: false });
         } else if (t === 7 || (t === 3 && currentMapId === 10)) {
-          // Abyssal Void Chasm
-          bridgeGfx.fillStyle(0x090314, 1).fillRect(wx, wy, TILE + 1, TILE + 1);
-          bridgeGfx.lineStyle(2, 0x9333ea, 0.65).strokeCircle(wx + 48, wy + 48, 28);
+          // Abyssal Void Chasm (layered dark abyss + eldritch violet rim)
+          bridgeGfx.fillStyle(0x05010a, 1).fillRect(wx, wy, TILE + 1, TILE + 1);
+          bridgeGfx.fillStyle(0x2e1065, 0.55).fillEllipse(wx + 48, wy + 48, 72, 72);
+          bridgeGfx.fillStyle(0x020005, 1).fillEllipse(wx + 48, wy + 48, 50, 50);
+          bridgeGfx.lineStyle(2.5, 0xa855f7, 0.78).strokeEllipse(wx + 48, wy + 48, 68, 68);
         } else if (t === 8) {
           // Rising Lava tile (alternates safe floor <-> molten lava!)
           const warnGfx = this.add.rectangle(wx + TILE / 2, wy + TILE / 2, TILE - 6, TILE - 6, 0xf97316, 0).setDepth(-84);
@@ -420,8 +449,8 @@ class DungeonScene extends Phaser.Scene {
       }
     }
 
-    // 3. Bake Continuous Autotiled Wall Rows (tinted per biome!)
-    this.buildWallRows(wallTint);
+    // 3. Bake Continuous Autotiled Wall Rows (per-biome texture)
+    this.buildWallRows(bTex.wall, bTex.wallTop);
 
     // 4. Traps
     this.traps = mapData.traps.map(([c, r, poison], idx) => {
@@ -534,37 +563,51 @@ class DungeonScene extends Phaser.Scene {
     this.bushes = (mapData.bushes || []).map(([c, r]) => {
       const p = tileCenter(c, r);
       const bg = this.add.graphics().setDepth(p.y - 5);
-      bg.fillStyle(0x14532d, 0.92).lineStyle(3, 0x090c12, 1);
-      bg.fillCircle(p.x - 14, p.y + 4, 24).strokeCircle(p.x - 14, p.y + 4, 24);
-      bg.fillCircle(p.x + 14, p.y + 4, 24).strokeCircle(p.x + 14, p.y + 4, 24);
-      bg.fillStyle(0x166534, 1).fillCircle(p.x, p.y - 6, 28).strokeCircle(p.x, p.y - 6, 28);
+      bg.fillStyle(0x000000, 0.35).fillEllipse(p.x, p.y + 22, 68, 22);
+      bg.fillStyle(0x14532d, 1).lineStyle(3, 0x090c12, 1);
+      bg.fillCircle(p.x - 16, p.y + 4, 22).strokeCircle(p.x - 16, p.y + 4, 22);
+      bg.fillCircle(p.x + 16, p.y + 4, 22).strokeCircle(p.x + 16, p.y + 4, 22);
+      bg.fillStyle(0x166534, 1).fillCircle(p.x, p.y - 8, 26).strokeCircle(p.x, p.y - 8, 26);
+      bg.fillStyle(0x22c55e, 0.55).fillCircle(p.x - 7, p.y - 14, 12).fillCircle(p.x + 9, p.y - 10, 9);
       return { x: p.x, y: p.y, r: 38 };
     });
 
     this.coffins = (mapData.coffins || []).map(([c, r]) => {
       const p = tileCenter(c, r);
       const cg = this.add.graphics().setDepth(p.y - 4);
-      cg.fillStyle(0x44403c, 1).lineStyle(3, 0x090c12, 1);
-      cg.fillRoundedRect(p.x - 20, p.y - 30, 40, 60, 6).strokeRoundedRect(p.x - 20, p.y - 30, 40, 60, 6);
-      cg.lineStyle(2, 0x78716c, 1).lineBetween(p.x, p.y - 18, p.x, p.y + 18).lineBetween(p.x - 10, p.y - 6, p.x + 10, p.y - 6);
+      cg.fillStyle(0x000000, 0.45).fillEllipse(p.x, p.y + 30, 52, 16);
+      cg.fillStyle(0x292524, 1).lineStyle(3, 0x090c12, 1);
+      cg.fillRoundedRect(p.x - 22, p.y - 32, 44, 64, 6).strokeRoundedRect(p.x - 22, p.y - 32, 44, 64, 6);
+      cg.fillStyle(0x57534e, 1).fillRoundedRect(p.x - 16, p.y - 26, 32, 52, 4);
+      cg.lineStyle(2.5, 0xa8a29e, 0.85).lineBetween(p.x, p.y - 18, p.x, p.y + 18).lineBetween(p.x - 10, p.y - 6, p.x + 10, p.y - 6);
       return { x: p.x, y: p.y, triggered: false, gfx: cg };
     });
 
     this.saws = (mapData.saws || []).map(([c1, r1, c2, r2]) => {
       const p1 = tileCenter(c1, r1), p2 = tileCenter(c2, r2);
       const track = this.add.graphics().setDepth(-75);
-      track.lineStyle(6, 0x1e293b, 1).lineBetween(p1.x, p1.y, p2.x, p2.y);
+      track.lineStyle(8, 0x090c12, 0.9).lineBetween(p1.x, p1.y, p2.x, p2.y);
+      track.lineStyle(3, 0x475569, 1).lineBetween(p1.x, p1.y, p2.x, p2.y);
       const sg = this.add.graphics({ x: p1.x, y: p1.y }).setDepth(p1.y + 2);
-      sg.fillStyle(0xcbd5e1, 1).lineStyle(3, 0x090c12, 1).fillCircle(0, 0, 26).strokeCircle(0, 0, 26);
-      sg.fillStyle(0xef4444, 1).fillCircle(0, 0, 8);
+      sg.fillStyle(0x94a3b8, 1).lineStyle(2.5, 0x090c12, 1);
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        const a2 = a + 0.28;
+        sg.fillTriangle(Math.cos(a) * 20, Math.sin(a) * 20, Math.cos(a + 0.14) * 32, Math.sin(a + 0.14) * 32, Math.cos(a2) * 20, Math.sin(a2) * 20);
+      }
+      sg.fillStyle(0xcbd5e1, 1).fillCircle(0, 0, 22).strokeCircle(0, 0, 22);
+      sg.fillStyle(0xef4444, 1).fillCircle(0, 0, 8).strokeCircle(0, 0, 8);
       return { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, x: p1.x, y: p1.y, gfx: sg };
     });
 
     this.gargoyles = (mapData.gargoyles || []).map(([c, r]) => {
       const p = tileCenter(c, r);
       const gg = this.add.graphics().setDepth(p.y + 4);
-      gg.fillStyle(0x57534e, 1).lineStyle(3, 0x090c12, 1).fillRoundedRect(p.x - 22, p.y - 22, 44, 44, 8).strokeRoundedRect(p.x - 22, p.y - 22, 44, 44, 8);
-      gg.fillStyle(0xef4444, 1).fillCircle(p.x - 7, p.y - 4, 4).fillCircle(p.x + 7, p.y - 4, 4);
+      gg.fillStyle(0x000000, 0.45).fillEllipse(p.x, p.y + 22, 54, 18);
+      gg.fillStyle(0x3b0764, 1).lineStyle(3, 0x090c12, 1).fillRoundedRect(p.x - 24, p.y - 24, 48, 48, 8).strokeRoundedRect(p.x - 24, p.y - 24, 48, 48, 8);
+      gg.fillStyle(0x581c87, 1).fillRoundedRect(p.x - 16, p.y - 18, 32, 32, 6);
+      gg.fillStyle(0xf43f5e, 1).fillCircle(p.x - 7, p.y - 5, 4.5).fillCircle(p.x + 7, p.y - 5, 4.5);
+      this.add.pointlight(p.x, p.y - 4, 0xc026d3, 85, 0.35, 0.08).setDepth(p.y + 3);
       return { x: p.x, y: p.y, cd: 2.0 + Math.random() * 1.5 };
     });
 
@@ -613,10 +656,98 @@ class DungeonScene extends Phaser.Scene {
     showBanner(`🗺️ ${mapData.name} (Phaser 3 WebGL) — Hạ 3 quái để mở Cổng Thoát!`, 3200);
   }
 
-  buildWallRows(wallTint = 0xffffff) {
+  buildBiomeTextures() {
+    const makeVariant = (srcKey, outKey, fn) => {
+      if (this.textures.exists(outKey)) return;
+      const img = this.textures.get(srcKey).getSourceImage();
+      const w = 512, h = 512;
+      const c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(img, 0, 0, w, h);
+      const id = ctx.getImageData(0, 0, w, h);
+      fn(id.data, w, h);
+      ctx.putImageData(id, 0, 0);
+      this.textures.addCanvas(outKey, c);
+    };
+
+    // Extract glowing magma crack mask from raw_floor_hell (512x512) for Hell & Abyss walls/floors
+    const hellImg = this.textures.get("raw_floor_hell").getSourceImage();
+    const hc = document.createElement("canvas");
+    hc.width = 512; hc.height = 512;
+    hc.getContext("2d").drawImage(hellImg, 0, 0, 512, 512);
+    const hd = hc.getContext("2d").getImageData(0, 0, 512, 512).data;
+
+    makeVariant("raw_floor_crypt", "floor_abyss", (d) => {
+      for (let i = 0; i < d.length; i += 4) {
+        const magma = Math.max(0, Math.min(1, (hd[i] - hd[i + 2] * 1.15 - 35) / 140));
+        const r = d[i] * 0.42, g = d[i + 1] * 0.34, b = d[i + 2] * 0.62;
+        d[i] = Math.min(255, r * (1 - magma) + magma * 190);
+        d[i + 1] = Math.min(255, g * (1 - magma) + magma * 70);
+        d[i + 2] = Math.min(255, b * (1 - magma) + magma * 255);
+      }
+    });
+
+    makeVariant("raw_wall_forest", "wall_swamp", (d) => {
+      for (let i = 0; i < d.length; i += 4) {
+        const gGlow = Math.max(0, Math.min(1, (d[i + 1] - d[i] - 12) / 70));
+        d[i] = Math.min(255, d[i] * 0.60);
+        d[i + 1] = Math.min(255, d[i + 1] * 0.88 + gGlow * 40);
+        d[i + 2] = Math.min(255, d[i + 2] * 0.65);
+      }
+    });
+
+    makeVariant("raw_wall", "wall_crypt", (d) => {
+      for (let i = 0; i < d.length; i += 4) {
+        d[i] = d[i] * 0.68;
+        d[i + 1] = d[i + 1] * 0.70;
+        d[i + 2] = d[i + 2] * 0.76;
+      }
+    });
+
+    makeVariant("raw_wall", "wall_hell", (d) => {
+      for (let i = 0; i < d.length; i += 4) {
+        const magma = Math.max(0, Math.min(1, (hd[i] - hd[i + 2] * 1.15 - 35) / 140));
+        const r = d[i] * 0.36, g = d[i + 1] * 0.28, b = d[i + 2] * 0.28;
+        d[i] = Math.min(255, r * (1 - magma) + magma * 255);
+        d[i + 1] = Math.min(255, g * (1 - magma) + magma * 105);
+        d[i + 2] = Math.min(255, b * (1 - magma) + magma * 25);
+      }
+    });
+
+    makeVariant("raw_wall_torture", "wall_abyss", (d) => {
+      for (let i = 0; i < d.length; i += 4) {
+        const magma = Math.max(0, Math.min(1, (hd[i] - hd[i + 2] * 1.15 - 35) / 140)) * 0.85;
+        const r = d[i] * 0.44, g = d[i + 1] * 0.34, b = d[i + 2] * 0.64;
+        d[i] = Math.min(255, r * (1 - magma) + magma * 185);
+        d[i + 1] = Math.min(255, g * (1 - magma) + magma * 65);
+        d[i + 2] = Math.min(255, b * (1 - magma) + magma * 255);
+      }
+    });
+
+    const topTints = {
+      forest: [0.68, 0.86, 0.58],
+      swamp: [0.52, 0.72, 0.52],
+      crypt: [0.66, 0.68, 0.74],
+      torture: [0.54, 0.53, 0.58],
+      hell: [0.46, 0.30, 0.28],
+      abyss: [0.40, 0.30, 0.56],
+    };
+    for (const [b, [mr, mg, mb]] of Object.entries(topTints)) {
+      makeVariant("raw_wall_top", `wall_top_${b}`, (d) => {
+        for (let i = 0; i < d.length; i += 4) {
+          d[i] *= mr;
+          d[i + 1] *= mg;
+          d[i + 2] *= mb;
+        }
+      });
+    }
+  }
+
+  buildWallRows(wallKey = "raw_wall", wallTopKey = "raw_wall_top") {
     const isWall = (r, c) => (r < 0 || r >= MAP_ROWS || c < 0 || c >= MAP_COLS ? true : this.mapGrid[r][c] === 1);
-    const wallTopImg = this.textures.get("raw_wall_top").getSourceImage();
-    const wallImg = this.textures.get("raw_wall").getSourceImage();
+    const wallTopImg = this.textures.get(wallTopKey).getSourceImage();
+    const wallImg = this.textures.get(wallKey).getSourceImage();
 
     const patCanvas = document.createElement("canvas");
     patCanvas.width = 288; patCanvas.height = 288;
@@ -703,7 +834,7 @@ class DungeonScene extends Phaser.Scene {
       const texKey = `wall_row_${currentMapId}_${r}`;
       if (this.textures.exists(texKey)) this.textures.remove(texKey);
       this.textures.addCanvas(texKey, rowCanvas);
-      this.add.image(WORLD_W / 2, r * TILE + TILE / 2, texKey).setTint(wallTint).setDepth(r * TILE + 8);
+      this.add.image(WORLD_W / 2, r * TILE + TILE / 2, texKey).setDepth(r * TILE + 8);
     }
   }
 
