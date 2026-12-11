@@ -2,6 +2,8 @@ const canvas = document.getElementById("game-canvas");
 let ctx = canvas.getContext("2d");
 const minimapCanvas = document.getElementById("minimap-canvas");
 const mCtx = minimapCanvas.getContext("2d");
+const lightCanvas = document.createElement("canvas");
+const lCtx = lightCanvas.getContext("2d");
 
 const TILE = 96;
 const MAP_COLS = 40;
@@ -66,6 +68,8 @@ let lastTime = performance.now();
 function resizeCanvas() {
   canvas.width = window.innerWidth;
   canvas.height = window.innerHeight;
+  lightCanvas.width = canvas.width;
+  lightCanvas.height = canvas.height;
 }
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();
@@ -547,19 +551,18 @@ function initGame(selectedChar = "Valkyrie_1") {
   ];
   braziers = brazierTiles.map(([c, r]) => tileCenter(c, r));
 
-  // Interactive Wall Torches (press [F] near an unlit torch to light it permanently!)
+  // Interactive Wall Torches (all start unlit; press [F] near any torch to light it!)
   torches = [];
   for (let r = 0; r < MAP_ROWS - 1; r++) {
     for (let c = 0; c < MAP_COLS; c++) {
       if (mapGrid[r][c] === 1 && mapGrid[r + 1][c] === 0 && c % 3 === 1) {
-        const isStarterTorch = (r === 10 && c === 16);
         torches.push({
           r,
           c,
           x: c * TILE + TILE / 2,
           y: r * TILE + TILE * 0.64,
           lightY: (r + 1) * TILE + 12,
-          lit: isStarterTorch,
+          lit: false,
         });
       }
     }
@@ -1717,36 +1720,52 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
       ctx.save();
       ctx.translate(t.x, t.y);
       if (t.lit) {
-        ctx.save();
-        ctx.globalCompositeOperation = "lighter";
-        const tb = ctx.createRadialGradient(0, -14, 2, 0, -14, 68 * flicker);
-        tb.addColorStop(0, "rgba(251, 146, 60, 0.36)");
+        // Lit torch: warm radial glow + sprite with flame
+        const tb = ctx.createRadialGradient(0, -14, 2, 0, -14, 72 * flicker);
+        tb.addColorStop(0, "rgba(251, 146, 60, 0.35)");
         tb.addColorStop(1, "rgba(251, 146, 60, 0)");
         ctx.fillStyle = tb;
         ctx.beginPath();
-        ctx.arc(0, -14, 68 * flicker, 0, Math.PI * 2);
+        ctx.arc(0, -14, 72 * flicker, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
+
+        if (mapImages.wallTorch) {
+          const wt = mapImages.wallTorch;
+          const dh = 56 * flicker;
+          const dw = dh * (wt.width / wt.height);
+          ctx.drawImage(wt, -dw / 2, -dh * 0.6, dw, dh);
+        }
       } else {
-        ctx.filter = "brightness(0.45) grayscale(0.75)";
-      }
-
-      if (mapImages.wallTorch) {
-        const wt = mapImages.wallTorch;
-        const dh = 56 * flicker;
-        const dw = dh * (wt.width / wt.height);
-        ctx.drawImage(wt, -dw / 2, -dh * 0.6, dw, dh);
-      }
-      ctx.filter = "none";
-
-      if (!t.lit && player && Math.hypot(player.x - t.x, player.y - t.y) < 145) {
-        ctx.fillStyle = "#fde68a";
-        ctx.font = "bold 11px sans-serif";
-        ctx.textAlign = "center";
-        ctx.lineWidth = 3;
+        // Unlit torch: dark iron sconce + unlit wooden torch head (no flame!)
+        ctx.fillStyle = "#334155";
         ctx.strokeStyle = "#090c12";
-        ctx.strokeText("Bật đuốc [F]", 0, -34);
-        ctx.fillText("Bật đuốc [F]", 0, -34);
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(-8, -8, 16, 20, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#5c3317";
+        ctx.beginPath();
+        ctx.roundRect(-4, -10, 8, 28, 3);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#1e293b";
+        ctx.beginPath();
+        ctx.ellipse(0, -12, 6, 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        if (player && Math.hypot(player.x - t.x, player.y - t.y) < 145) {
+          ctx.fillStyle = "#fde68a";
+          ctx.font = "bold 11px sans-serif";
+          ctx.textAlign = "center";
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = "#090c12";
+          ctx.strokeText("Bật đuốc [F]", 0, -26);
+          ctx.fillText("Bật đuốc [F]", 0, -26);
+        }
       }
       ctx.restore();
     }
@@ -1885,16 +1904,43 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
     ctx.restore();
   }
 
-  // Tactical Fog of War (smooth radial gradient)
+  // Smooth Tactical Fog of War + Persistent Soft Light Pools for Lit Torches & Campfires
   if (!isExport && fogEnabled && player) {
-    const px = player.x - viewX;
-    const py = player.y - viewY;
-    const radius = player.charName.startsWith("Forest_Ranger") ? 480 : 390;
-    const grad = ctx.createRadialGradient(px, py, radius * 0.45, px, py, radius);
-    grad.addColorStop(0, "rgba(0, 0, 0, 0)");
-    grad.addColorStop(1, "rgba(6, 8, 12, 0.86)");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, viewW, viewH);
+    if (lightCanvas.width !== viewW || lightCanvas.height !== viewH) {
+      lightCanvas.width = viewW;
+      lightCanvas.height = viewH;
+    }
+
+    lCtx.globalCompositeOperation = "source-over";
+    lCtx.clearRect(0, 0, viewW, viewH);
+    lCtx.fillStyle = "rgba(6, 8, 12, 0.88)";
+    lCtx.fillRect(0, 0, viewW, viewH);
+
+    lCtx.globalCompositeOperation = "destination-out";
+    const carveSoftCircle = (lx, ly, radius) => {
+      const cx = lx - viewX;
+      const cy = ly - viewY;
+      if (cx + radius < 0 || cx - radius > viewW || cy + radius < 0 || cy - radius > viewH) return;
+      const g = lCtx.createRadialGradient(cx, cy, radius * 0.35, cx, cy, radius);
+      g.addColorStop(0, "rgba(0, 0, 0, 1)");
+      g.addColorStop(1, "rgba(0, 0, 0, 0)");
+      lCtx.fillStyle = g;
+      lCtx.beginPath();
+      lCtx.arc(cx, cy, radius, 0, Math.PI * 2);
+      lCtx.fill();
+    };
+
+    const playerRadius = player.charName.startsWith("Forest_Ranger") ? 480 : 390;
+    carveSoftCircle(player.x, player.y, playerRadius);
+
+    for (const t of torches) {
+      if (t.lit) carveSoftCircle(t.x, t.lightY, 240);
+    }
+    for (const b of braziers) {
+      carveSoftCircle(b.x, b.y, 260);
+    }
+
+    ctx.drawImage(lightCanvas, 0, 0);
   }
 
   if (!isExport) drawMinimap();
@@ -1936,7 +1982,7 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "KeyK" || e.code === "KeyE") throwSkill();
   if (e.code === "KeyQ") ultimateSkill();
   if (e.code === "ShiftLeft" || e.code === "ShiftRight") dodgeDash();
-  if (e.code === "KeyF") interact();
+  if (e.code === "KeyF" && !e.repeat) interact();
   if (e.code === "KeyL") {
     fogEnabled = !fogEnabled;
     showBanner(fogEnabled ? "Sương mù chiến thuật: BẬT" : "Sương mù chiến thuật: TẮT", 1200);
