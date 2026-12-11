@@ -109,17 +109,32 @@ function buildDungeonLayout() {
   carveRect(32, 19, 33, 22); // East <-> SE
   carveRect(25, 24, 29, 25); // South <-> SE
 
-  // Interior stone pillars for tactical cover
-  const pillarCoords = [
-    [17, 13], [22, 13], [17, 16], [22, 16],
-    [6, 13], [8, 16],
-    [31, 13], [33, 16],
-    [16, 4], [23, 4],
-    [17, 24], [22, 24],
-  ];
-  for (const [c, r] of pillarCoords) {
-    mapGrid[r][c] = 1;
-  }
+  // Big & Long Tactical Stone Obstacles (2x2 massive pillars + 2x1 / 3x1 long barrier walls)
+  const addBlock = (c1, r1, c2, r2) => {
+    for (let r = r1; r <= r2; r++) {
+      for (let c = c1; c <= c2; c++) {
+        mapGrid[r][c] = 1;
+      }
+    }
+  };
+  // Center Hall: 2 massive 2x2 stone pillars
+  addBlock(16, 12, 17, 13);
+  addBlock(22, 16, 23, 17);
+  // West Armory: 2 long 3x1 horizontal barrier walls
+  addBlock(6, 13, 8, 13);
+  addBlock(6, 16, 8, 16);
+  // East Treasury: 2 long 3x1 horizontal barrier walls
+  addBlock(31, 13, 33, 13);
+  addBlock(31, 16, 33, 16);
+  // North Extraction Sanctum: 2 long 2x1 stone walls flanking the portal
+  addBlock(16, 4, 17, 4);
+  addBlock(22, 4, 23, 4);
+  // South Crypt: 2 long 3x1 stone walls
+  addBlock(16, 24, 18, 24);
+  addBlock(21, 24, 23, 24);
+  // NW & SE Chambers: 2x2 / 2x1 chunky pillars
+  addBlock(6, 4, 7, 5);
+  addBlock(32, 24, 33, 25);
 }
 
 function tileCenter(c, r) {
@@ -178,12 +193,8 @@ async function loadAssets() {
     chibiWall: "assets/chibi_map/wall_block.jpg",
     chibiWallTop: "assets/chibi_map/wall_top.jpg",
     portalVfx: "assets/chibi_map/portal_vfx.jpg",
-    chestT1: "assets/chibi_map/chest_t1_wood.jpg",
-    chestT2: "assets/chibi_map/chest_t2_iron.jpg",
-    chestT3: "assets/chibi_map/chest_closed.jpg",
-    chestT4: "assets/chibi_map/chest_t4_diamond.jpg",
-    chestT5: "assets/chibi_map/chest_t5_mythic.jpg",
-    chestOpen: "assets/chibi_map/chest_open.jpg",
+    chestsSheet: "assets/chibi_map/chests_sheet.jpg",
+    propsSheet: "assets/chibi_map/props_sheet.jpg",
   };
   for (const [key, src] of Object.entries(mapFiles)) {
     tasks.push(
@@ -235,21 +246,22 @@ async function loadAssets() {
     wallTopPattern = ctx.createPattern(cCanvas, "repeat");
   }
 
-  // Clean edge-connected white background removal with anti-aliased halo cleanup
-  const keyOutWhiteBg = (img) => {
-    const sz = 256;
+  // Slice cell from sprite sheet, remove white background cleanly, and auto-trim to tight bounding box
+  const sliceAndKeyCell = (img, sx, sy, sw, sh) => {
+    const w = Math.round(sw);
+    const h = Math.round(sh);
     const c = document.createElement("canvas");
-    c.width = sz;
-    c.height = sz;
+    c.width = w;
+    c.height = h;
     const cx = c.getContext("2d");
-    cx.drawImage(img, 0, 0, sz, sz);
-    const imgData = cx.getImageData(0, 0, sz, sz);
+    cx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+    const imgData = cx.getImageData(0, 0, w, h);
     const d = imgData.data;
-    const visited = new Uint8Array(sz * sz);
+    const visited = new Uint8Array(w * h);
     const isWhite = (idx) => d[idx] > 230 && d[idx + 1] > 230 && d[idx + 2] > 230;
     const queue = [];
-    for (let x = 0; x < sz; x++) queue.push(x, (sz - 1) * sz + x);
-    for (let y = 1; y < sz - 1; y++) queue.push(y * sz, y * sz + (sz - 1));
+    for (let x = 0; x < w; x++) queue.push(x, (h - 1) * w + x);
+    for (let y = 1; y < h - 1; y++) queue.push(y * w, y * w + (w - 1));
     while (queue.length > 0) {
       const p = queue.pop();
       if (visited[p]) continue;
@@ -257,36 +269,64 @@ async function loadAssets() {
       const idx = p * 4;
       if (!isWhite(idx)) continue;
       d[idx + 3] = 0;
-      const x = p % sz;
-      const y = (p - x) / sz;
+      const x = p % w;
+      const y = (p - x) / w;
       if (x > 0 && !visited[p - 1]) queue.push(p - 1);
-      if (x < sz - 1 && !visited[p + 1]) queue.push(p + 1);
-      if (y > 0 && !visited[p - sz]) queue.push(p - sz);
-      if (y < sz - 1 && !visited[p + sz]) queue.push(p + sz);
+      if (x < w - 1 && !visited[p + 1]) queue.push(p + 1);
+      if (y > 0 && !visited[p - w]) queue.push(p - w);
+      if (y < h - 1 && !visited[p + w]) queue.push(p + w);
     }
-    // Remove bright anti-aliased fringe adjacent to transparent pixels
-    for (let y = 1; y < sz - 1; y++) {
-      for (let x = 1; x < sz - 1; x++) {
-        const p = y * sz + x;
+    let minX = w, minY = h, maxX = 0, maxY = 0;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const p = y * w + x;
         const idx = p * 4;
         if (d[idx + 3] === 0) continue;
-        const hasZeroNeighbor =
-          d[(p - 1) * 4 + 3] === 0 ||
-          d[(p + 1) * 4 + 3] === 0 ||
-          d[(p - sz) * 4 + 3] === 0 ||
-          d[(p + sz) * 4 + 3] === 0;
-        if (hasZeroNeighbor) {
-          const lum = (d[idx] + d[idx + 1] + d[idx + 2]) / 3;
-          if (lum > 175) d[idx + 3] = Math.max(0, Math.round((235 - lum) * 3));
+        if (x > 0 && x < w - 1 && y > 0 && y < h - 1) {
+          const hasZeroNeighbor =
+            d[(p - 1) * 4 + 3] === 0 ||
+            d[(p + 1) * 4 + 3] === 0 ||
+            d[(p - w) * 4 + 3] === 0 ||
+            d[(p + w) * 4 + 3] === 0;
+          if (hasZeroNeighbor) {
+            const lum = (d[idx] + d[idx + 1] + d[idx + 2]) / 3;
+            if (lum > 175) d[idx + 3] = Math.max(0, Math.round((235 - lum) * 3));
+          }
+        }
+        if (d[idx + 3] > 20) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
         }
       }
     }
     cx.putImageData(imgData, 0, 0);
-    return c;
+    if (maxX <= minX || maxY <= minY) return c;
+    const tw = maxX - minX + 1;
+    const th = maxY - minY + 1;
+    const out = document.createElement("canvas");
+    out.width = tw;
+    out.height = th;
+    out.getContext("2d").drawImage(c, minX, minY, tw, th, 0, 0, tw, th);
+    return out;
   };
 
-  for (const k of ["chestT1", "chestT2", "chestT3", "chestT4", "chestT5", "chestOpen"]) {
-    if (mapImages[k]) mapImages[k] = keyOutWhiteBg(mapImages[k]);
+  if (mapImages.chestsSheet) {
+    const cs = mapImages.chestsSheet;
+    const cw = cs.width / 5;
+    const ch = cs.height / 2;
+    for (let t = 1; t <= 5; t++) {
+      mapImages[`chestT${t}`] = sliceAndKeyCell(cs, (t - 1) * cw, 0, cw, ch);
+      mapImages[`chestOpenT${t}`] = sliceAndKeyCell(cs, (t - 1) * cw, ch, cw, ch);
+    }
+  }
+  if (mapImages.propsSheet) {
+    const ps = mapImages.propsSheet;
+    const pw = ps.width / 4;
+    const ph = ps.height / 2;
+    mapImages.wallTorch = sliceAndKeyCell(ps, 2 * pw, ph, pw, ph);
+    mapImages.campfire = sliceAndKeyCell(ps, 3 * pw, ph, pw, ph);
   }
 
   document.getElementById("loading-overlay").classList.add("hidden");
@@ -427,10 +467,10 @@ function initGame(selectedChar = "Valkyrie_1") {
 
   // Tiered Chests placed across the dungeon (1: Gỗ, 2: Sắt, 3: Vàng, 4: Kim Cương, 5: Đỏ Rực Siêu Hiếm)
   const chestSpecs = [
-    [16, 12, 1], [23, 12, 2],
+    [15, 17, 1], [23, 12, 2],
     [5, 12, 3], [19, 25, 3],
-    [34, 12, 4], [5, 4, 4],
-    [34, 17, 5], [34, 25, 5],
+    [34, 12, 4], [4, 4, 4],
+    [34, 17, 5], [35, 25, 5],
   ];
   chests = chestSpecs.map(([c, r, tier], i) => {
     const p = tileCenter(c, r);
@@ -439,7 +479,7 @@ function initGame(selectedChar = "Valkyrie_1") {
 
   // Floor Spike Traps in corridors & crypt
   const trapTiles = [
-    [13, 14], [26, 14], [19, 9], [19, 20], [16, 25], [23, 25],
+    [13, 14], [26, 14], [19, 9], [19, 20], [15, 26], [24, 26],
   ];
   traps = trapTiles.map(([c, r], idx) => ({
     x: c * TILE + 6,
@@ -449,9 +489,9 @@ function initGame(selectedChar = "Valkyrie_1") {
     phase: (idx * 0.9) % 4.0,
   }));
 
-  // Animated Fire Braziers in rooms
+  // Animated Fire Braziers / Campfires in room corners
   const brazierTiles = [
-    [16, 12], [23, 12], [16, 17], [23, 17],
+    [15, 11], [24, 11], [15, 18], [24, 18],
     [15, 3], [24, 3], [4, 11], [35, 11],
     [4, 3], [35, 23],
   ];
@@ -475,14 +515,14 @@ function initGame(selectedChar = "Valkyrie_1") {
     active: false,
   };
 
-  // Populate rooms with enemies
+  // Populate rooms with enemies (kept clear of 2x2 & 3x1 obstacles)
   const enemySpawns = [
-    ["Goblin", 16, 15], ["Goblin", 22, 15],
-    ["Orc", 7, 14], ["Goblin", 5, 16],
+    ["Goblin", 16, 15], ["Goblin", 22, 14],
+    ["Orc", 7, 14], ["Goblin", 5, 17],
     ["Orc", 32, 14], ["Goblin", 34, 16],
-    ["Ogre", 19, 5], ["Orc", 16, 5],
-    ["Orc", 19, 24], ["Goblin", 21, 25],
-    ["Goblin", 6, 5], ["Ogre", 33, 24],
+    ["Ogre", 19, 5], ["Orc", 15, 5],
+    ["Orc", 19, 23], ["Goblin", 21, 26],
+    ["Goblin", 4, 6], ["Ogre", 35, 24],
   ];
   for (const [type, c, r] of enemySpawns) {
     const p = tileCenter(c, r);
@@ -1395,7 +1435,10 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
 
       const chestImg = mapImages[tv.imgKey];
       if (chestImg) {
-        ctx.drawImage(chestImg, -tv.size / 2, -tv.size / 2, tv.size, tv.size);
+        const aspect = chestImg.width / chestImg.height;
+        const dh = tv.size * 0.84;
+        const dw = dh * aspect;
+        ctx.drawImage(chestImg, -dw / 2, -dh / 2, dw, dh);
       }
 
       // Rarity label
@@ -1406,77 +1449,88 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
       ctx.strokeStyle = "#090c12";
       ctx.strokeText(tv.label, 0, -tv.size * 0.52);
       ctx.fillText(tv.label, 0, -tv.size * 0.52);
-    } else if (mapImages.chestOpen) {
-      ctx.drawImage(mapImages.chestOpen, -34, -34, 68, 68);
+    } else {
+      const openImg = mapImages[`chestOpenT${tier}`] || mapImages.chestOpenT1;
+      if (openImg) {
+        const aspect = openImg.width / openImg.height;
+        const dh = tv.size * 0.92;
+        const dw = dh * aspect;
+        ctx.drawImage(openImg, -dw / 2, -dh * 0.56, dw, dh);
+      }
     }
     ctx.restore();
   }
 
-  // Cel-shaded 2D Vector Crates & Props
+  // Cel-shaded 2D Vector Crates & Props (larger, chunkier supply crates)
   for (const pr of props) {
     ctx.save();
-    ctx.translate(pr.x, pr.y);
-    ctx.fillStyle = "rgba(0, 0, 0, 0.38)";
-    ctx.fillRect(4, 34, 46, 12);
+    ctx.translate(pr.x - 10, pr.y - 8);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
+    ctx.fillRect(6, 52, 64, 14);
     ctx.fillStyle = "#7c4a26";
     ctx.strokeStyle = "#090c12";
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
-    ctx.roundRect(0, 0, 48, 44, 6);
+    ctx.roundRect(0, 0, 68, 60, 8);
     ctx.fill();
     ctx.stroke();
     ctx.strokeStyle = "#4a2a12";
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(7, 7, 34, 30);
+    ctx.lineWidth = 3;
+    ctx.strokeRect(10, 10, 48, 40);
     ctx.beginPath();
-    ctx.moveTo(7, 7);
-    ctx.lineTo(41, 37);
+    ctx.moveTo(10, 10);
+    ctx.lineTo(58, 50);
     ctx.stroke();
     ctx.restore();
   }
 
-  // Crossed-Log Campfires (inspired by reference campfire) + Multi-Tongue Cel Fire
+  // Front-facing Cel-Shaded Campfires (from sprite sheet) + warm flickering glow & embers
   for (const b of braziers) {
     ctx.save();
     ctx.translate(b.x, b.y);
+    const flicker = 1 + Math.sin(globalTime * 10 + b.x) * 0.05;
 
-    // Ash & shadow base
-    ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+    // Ground shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.44)";
     ctx.beginPath();
-    ctx.ellipse(0, 12, 28, 11, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 18, 28, 10, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Crossed wooden logs with wood-grain rings
-    const drawLog = (angle) => {
-      ctx.save();
-      ctx.rotate(angle);
-      ctx.fillStyle = "#7c3f1d";
-      ctx.strokeStyle = "#090c12";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.roundRect(-22, -5, 44, 10, 4);
-      ctx.fill();
-      ctx.stroke();
-      // Cut log end ring
-      ctx.fillStyle = "#d6a87c";
-      ctx.beginPath();
-      ctx.ellipse(20, 0, 4, 5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    };
-    drawLog(0.45);
-    drawLog(-0.45);
-    drawLog(0.05);
-
-    // Glowing embers bed at center
-    ctx.fillStyle = "#dc2626";
+    // Additive warm firelight bloom
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const bloom = ctx.createRadialGradient(0, -10, 4, 0, -10, 96 * flicker);
+    bloom.addColorStop(0, "rgba(251, 146, 60, 0.34)");
+    bloom.addColorStop(0.55, "rgba(234, 88, 12, 0.12)");
+    bloom.addColorStop(1, "rgba(234, 88, 12, 0)");
+    ctx.fillStyle = bloom;
     ctx.beginPath();
-    ctx.ellipse(0, 1, 12, 6, 0, 0, Math.PI * 2);
+    ctx.arc(0, -10, 96 * flicker, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    drawCelFlame(ctx, b.x, b.y - 2, 1.18, b.x * 0.1 + b.y, globalTime);
+    if (mapImages.campfire) {
+      const cf = mapImages.campfire;
+      const dh = 76 * flicker;
+      const dw = dh * (cf.width / cf.height);
+      ctx.drawImage(cf, -dw / 2, -dh * 0.72, dw, dh);
+    }
+
+    // Rising embers
+    for (let i = 0; i < 4; i++) {
+      const t = (globalTime * 0.85 + b.x * 0.1 + i * 0.25) % 1;
+      const ex = Math.sin(t * 7 + b.y + i * 2) * 12;
+      const ey = -(18 + t * 44);
+      const er = 2.4 - t * 1.8;
+      if (er > 0.3) {
+        ctx.globalAlpha = (1 - t) * 0.9;
+        ctx.fillStyle = i % 2 === 0 ? "#fde047" : "#fb923c";
+        ctx.beginPath();
+        ctx.arc(ex, ey, er, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
   }
 
   // Continuous Autotiled Dungeon Walls (Thick vertical/horizontal stone parapets + seamless corners)
@@ -1583,44 +1637,33 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
       if (seFloor && !sFloor && !eFloor) ctx.fillRect(wx + TILE - 4, wy + TILE - 4, 4, 4);
     }
 
-    // Carved Bronze-Cup Wooden Wall Torches (inspired by reference torch)
+    // Front-facing Wall Torches (from sprite sheet) + warm flickering bloom
     for (let c = startC; c <= endC; c++) {
       if (isWall(r, c) && !isWall(r + 1, c) && c % 3 === 1) {
         const tx = c * TILE + TILE / 2;
         const ty = r * TILE + TILE * 0.64;
+        const flicker = 1 + Math.sin(globalTime * 11 + c * 1.7) * 0.05;
 
         ctx.save();
         ctx.translate(tx, ty);
-        // Tapered wooden handle
-        ctx.fillStyle = "#7c4a26";
-        ctx.strokeStyle = "#090c12";
-        ctx.lineWidth = 2.5;
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        const tb = ctx.createRadialGradient(0, -14, 2, 0, -14, 64 * flicker);
+        tb.addColorStop(0, "rgba(251, 146, 60, 0.34)");
+        tb.addColorStop(1, "rgba(251, 146, 60, 0)");
+        ctx.fillStyle = tb;
         ctx.beginPath();
-        ctx.moveTo(-4, -4);
-        ctx.lineTo(4, -4);
-        ctx.lineTo(2.5, 19);
-        ctx.lineTo(-2.5, 19);
-        ctx.closePath();
+        ctx.arc(0, -14, 64 * flicker, 0, Math.PI * 2);
         ctx.fill();
-        ctx.stroke();
-
-        // Carved golden-bronze cup
-        ctx.fillStyle = "#d97706";
-        ctx.beginPath();
-        ctx.moveTo(-8, -11);
-        ctx.lineTo(8, -11);
-        ctx.lineTo(5, -3);
-        ctx.lineTo(-5, -3);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // Cup rim highlight
-        ctx.fillStyle = "#fbbf24";
-        ctx.fillRect(-7, -11, 14, 2.5);
         ctx.restore();
 
-        drawCelFlame(ctx, tx, ty - 11, 0.78, c * 1.9 + r, globalTime);
+        if (mapImages.wallTorch) {
+          const wt = mapImages.wallTorch;
+          const dh = 56 * flicker;
+          const dw = dh * (wt.width / wt.height);
+          ctx.drawImage(wt, -dw / 2, -dh * 0.6, dw, dh);
+        }
+        ctx.restore();
       }
     }
   };
