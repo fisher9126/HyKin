@@ -195,6 +195,7 @@ async function loadAssets() {
     portalVfx: "assets/chibi_map/portal_vfx.jpg",
     chestsSheet: "assets/chibi_map/chests_sheet.jpg",
     propsSheet: "assets/chibi_map/props_sheet.jpg",
+    trapsSheet: "assets/chibi_map/traps_sheet.jpg",
   };
   for (const [key, src] of Object.entries(mapFiles)) {
     tasks.push(
@@ -327,6 +328,15 @@ async function loadAssets() {
     const ph = ps.height / 2;
     mapImages.wallTorch = sliceAndKeyCell(ps, 2 * pw, ph, pw, ph);
     mapImages.campfire = sliceAndKeyCell(ps, 3 * pw, ph, pw, ph);
+  }
+  if (mapImages.trapsSheet) {
+    const ts = mapImages.trapsSheet;
+    const tw = ts.width / 5;
+    const th = ts.height / 2;
+    mapImages.trapIdle = sliceAndKeyCell(ts, 0, 0, tw, th);
+    mapImages.trapWarn = sliceAndKeyCell(ts, tw, 0, tw, th);
+    mapImages.trapActive = sliceAndKeyCell(ts, 2 * tw, 0, tw, th);
+    mapImages.trapPoison = sliceAndKeyCell(ts, 3 * tw, 0, tw, th);
   }
 
   document.getElementById("loading-overlay").classList.add("hidden");
@@ -477,16 +487,18 @@ function initGame(selectedChar = "Valkyrie_1") {
     return { x: p.x, y: p.y, tier, opened: false, isMimic: tier === 2 && i === 1 && Math.random() < 0.2 };
   });
 
-  // Floor Spike Traps in corridors & crypt
+  // Floor Spike Traps in corridors & crypt (last 2 in South Crypt are Poison Traps!)
   const trapTiles = [
-    [13, 14], [26, 14], [19, 9], [19, 20], [15, 26], [24, 26],
+    [13, 14, false], [26, 14, false], [19, 9, false], [19, 20, false],
+    [15, 26, true], [24, 26, true],
   ];
-  traps = trapTiles.map(([c, r], idx) => ({
+  traps = trapTiles.map(([c, r, poison], idx) => ({
     x: c * TILE + 6,
     y: r * TILE + 6,
     w: TILE - 12,
     h: TILE - 12,
     phase: (idx * 0.9) % 4.0,
+    poison,
   }));
 
   // Animated Fire Braziers / Campfires in room corners
@@ -1020,7 +1032,7 @@ function update(dt) {
       const cycle = (globalTime + tr.phase) % 4.0;
       if (cycle >= 2.2 && cycle <= 3.6) {
         if (player.x > tr.x + 10 && player.x < tr.x + tr.w - 10 && player.y > tr.y + 10 && player.y < tr.y + tr.h - 10) {
-          damagePlayer(12);
+          damagePlayer(tr.poison ? 18 : 12);
         }
       }
     }
@@ -1296,52 +1308,27 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
   ctx.stroke();
   ctx.restore();
 
-  // Cel-shaded 2D Vector Floor Spike Traps (zero pixel art!)
+  // Cel-shaded Floor Spike & Poison Traps (from traps_sheet.jpg)
   ctx.imageSmoothingEnabled = true;
   for (const tr of traps) {
     const cycle = (globalTime + tr.phase) % 4.0;
-    let spikeExtend = 0;
-    if (cycle >= 1.8 && cycle < 2.2) spikeExtend = 0.45;
-    else if (cycle >= 2.2 && cycle <= 3.6) spikeExtend = 1.0;
-    else if (cycle > 3.6) spikeExtend = 0.25;
+    let trapImg = mapImages.trapIdle;
+    if (cycle >= 1.8 && cycle < 2.2) trapImg = mapImages.trapWarn;
+    else if (cycle >= 2.2 && cycle <= 3.6) trapImg = tr.poison ? mapImages.trapPoison : mapImages.trapActive;
+    else if (cycle > 3.6) trapImg = mapImages.trapWarn;
 
-    ctx.save();
-    ctx.translate(tr.x, tr.y);
-    // Stone trap base plate
-    ctx.fillStyle = "#262d3b";
-    ctx.strokeStyle = "#090c12";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.roundRect(0, 0, tr.w, tr.h, 8);
-    ctx.fill();
-    ctx.stroke();
-
-    // 3x3 spike holes & cel-shaded steel spikes
-    for (let row = 0; row < 3; row++) {
-      for (let col = 0; col < 3; col++) {
-        const sx = 16 + col * ((tr.w - 32) / 2);
-        const sy = 18 + row * ((tr.h - 32) / 2);
-        ctx.fillStyle = "#0b0f17";
-        ctx.beginPath();
-        ctx.ellipse(sx, sy, 7, 4.5, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        if (spikeExtend > 0) {
-          const sh = 20 * spikeExtend;
-          ctx.fillStyle = "#cbd5e1";
-          ctx.strokeStyle = "#090c12";
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(sx - 5.5, sy);
-          ctx.lineTo(sx, sy - sh);
-          ctx.lineTo(sx + 5.5, sy);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-        }
+    if (trapImg) {
+      ctx.save();
+      if (tr.poison && cycle >= 2.2 && cycle <= 3.6) {
+        const pg = ctx.createRadialGradient(tr.x + tr.w / 2, tr.y + tr.h / 2, 8, tr.x + tr.w / 2, tr.y + tr.h / 2, 54);
+        pg.addColorStop(0, "rgba(74, 222, 128, 0.35)");
+        pg.addColorStop(1, "rgba(74, 222, 128, 0)");
+        ctx.fillStyle = pg;
+        ctx.fillRect(tr.x - 16, tr.y - 16, tr.w + 32, tr.h + 32);
       }
+      ctx.drawImage(trapImg, tr.x, tr.y, tr.w, tr.h);
+      ctx.restore();
     }
-    ctx.restore();
   }
 
   // Extraction Portal (Chibi Magic Vortex)
