@@ -2,6 +2,8 @@ const canvas = document.getElementById("game-canvas");
 let ctx = canvas.getContext("2d");
 const minimapCanvas = document.getElementById("minimap-canvas");
 const mCtx = minimapCanvas.getContext("2d");
+const lightCanvas = document.createElement("canvas");
+const lCtx = lightCanvas.getContext("2d");
 
 const TILE = 96;
 const MAP_COLS = 40;
@@ -51,7 +53,7 @@ const mouse = { x: 0, y: 0, worldX: 0, worldY: 0, down: false };
 let mapGrid = []; // 1 = wall, 0 = floor
 let exploredGrid = [];
 let rooms = [];
-let player, enemies, projectiles, chests, traps, braziers, props, floatingTexts, effects, particles, portal;
+let player, enemies, projectiles, chests, traps, braziers, torches, props, floatingTexts, effects, particles, portal;
 let kills = 0;
 let gold = 0;
 let chestsOpened = 0;
@@ -66,6 +68,8 @@ let lastTime = performance.now();
 function resizeCanvas() {
   canvas.width = window.innerWidth;
   canvas.height = window.innerHeight;
+  lightCanvas.width = canvas.width;
+  lightCanvas.height = canvas.height;
 }
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();
@@ -148,17 +152,72 @@ function isWallAtWorld(wx, wy) {
   return mapGrid[r][c] === 1;
 }
 
+  // Fast 2D Grid DDA Raycast: light stops at walls/pillars (never passes through!)
+function castLightRay(ox, oy, angle, maxDist, markExplored = false) {
+  const dx = Math.cos(angle);
+  const dy = Math.sin(angle);
+
+  let mapX = Math.floor(ox / TILE);
+  let mapY = Math.floor(oy / TILE);
+
+  const deltaDistX = dx === 0 ? 1e9 : Math.abs(TILE / dx);
+  const deltaDistY = dy === 0 ? 1e9 : Math.abs(TILE / dy);
+
+  let stepX, sideDistX;
+  if (dx < 0) {
+    stepX = -1;
+    sideDistX = ((ox - mapX * TILE) / TILE) * deltaDistX;
+  } else {
+    stepX = 1;
+    sideDistX = (((mapX + 1) * TILE - ox) / TILE) * deltaDistX;
+  }
+
+  let stepY, sideDistY;
+  if (dy < 0) {
+    stepY = -1;
+    sideDistY = ((oy - mapY * TILE) / TILE) * deltaDistY;
+  } else {
+    stepY = 1;
+    sideDistY = (((mapY + 1) * TILE - oy) / TILE) * deltaDistY;
+  }
+
+  let dist = 0;
+  for (let i = 0; i < 24; i++) {
+    if (sideDistX < sideDistY) {
+      dist = sideDistX;
+      sideDistX += deltaDistX;
+      mapX += stepX;
+    } else {
+      dist = sideDistY;
+      sideDistY += deltaDistY;
+      mapY += stepY;
+    }
+
+    if (dist >= maxDist) {
+      dist = maxDist;
+      break;
+    }
+    if (mapY < 0 || mapY >= MAP_ROWS || mapX < 0 || mapX >= MAP_COLS) {
+      break;
+    }
+    if (markExplored) exploredGrid[mapY][mapX] = true;
+    if (mapGrid[mapY][mapX] === 1) {
+      // Allow a slight 14px edge illumination on the wall face itself, blocking everything behind
+      dist = Math.min(maxDist, dist + 14);
+      break;
+    }
+  }
+
+  return { x: ox + dx * dist, y: oy + dy * dist };
+}
+
 function revealAround(wx, wy, radiusTiles = 5) {
   const pc = Math.floor(wx / TILE);
   const pr = Math.floor(wy / TILE);
-  for (let r = pr - radiusTiles; r <= pr + radiusTiles; r++) {
-    for (let c = pc - radiusTiles; c <= pc + radiusTiles; c++) {
-      if (r >= 0 && r < MAP_ROWS && c >= 0 && c < MAP_COLS) {
-        if ((r - pr) * (r - pr) + (c - pc) * (c - pc) <= radiusTiles * radiusTiles) {
-          exploredGrid[r][c] = true;
-        }
-      }
-    }
+  if (pr >= 0 && pr < MAP_ROWS && pc >= 0 && pc < MAP_COLS) exploredGrid[pr][pc] = true;
+  const maxDist = radiusTiles * TILE;
+  for (let i = 0; i < 48; i++) {
+    castLightRay(wx, wy, (i * Math.PI * 2) / 48, maxDist, true);
   }
 }
 
@@ -531,6 +590,24 @@ function initGame(selectedChar = "Valkyrie_1") {
     [4, 3], [35, 23],
   ];
   braziers = brazierTiles.map(([c, r]) => tileCenter(c, r));
+
+  // Interactive Wall Torches (press [F] near an unlit torch to light it permanently!)
+  torches = [];
+  for (let r = 0; r < MAP_ROWS - 1; r++) {
+    for (let c = 0; c < MAP_COLS; c++) {
+      if (mapGrid[r][c] === 1 && mapGrid[r + 1][c] === 0 && c % 3 === 1) {
+        const isStarterTorch = (r === 10 && c === 16);
+        torches.push({
+          r,
+          c,
+          x: c * TILE + TILE / 2,
+          y: r * TILE + TILE * 0.64,
+          lightY: (r + 1) * TILE + 12,
+          lit: isStarterTorch,
+        });
+      }
+    }
+  }
 
   // Decorative crates/barrels
   const propCoords = [
@@ -936,6 +1013,17 @@ function interact() {
     4: { name: "Rương Kim Cương", minGold: 320, maxGold: 420, heal: 50, color: "#38bdf8" },
     5: { name: "Rương Đỏ Rực", minGold: 650, maxGold: 800, heal: 999, color: "#ef4444" },
   };
+
+  // Light nearby unlit wall torch with [F]
+  for (const t of torches) {
+    if (!t.lit && Math.hypot(player.x - t.x, player.y - t.y) < 115) {
+      t.lit = true;
+      addFloatingText(t.x, t.y - 26, "🔥 Đã bật đuốc!", "#fbbf24", 1.15);
+      spawnHitSparks(t.x, t.y - 12, "#fb923c", 10);
+      revealAround(t.x, t.lightY, 4);
+      return;
+    }
+  }
 
   for (const c of chests) {
     if (!c.opened && Math.hypot(player.x - c.x, player.y - c.y) < 85) {
@@ -1392,6 +1480,17 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
     5: { imgKey: "chestT5", label: "Rương Đỏ Rực [F]", color: "#f87171", glow: "rgba(239, 68, 68, 0.56)", size: 88 },
   };
 
+  // Light nearby unlit wall torch with [F]
+  for (const t of torches) {
+    if (!t.lit && Math.hypot(player.x - t.x, player.y - t.y) < 115) {
+      t.lit = true;
+      addFloatingText(t.x, t.y - 26, "🔥 Đã bật đuốc!", "#fbbf24", 1.15);
+      spawnHitSparks(t.x, t.y - 12, "#fb923c", 10);
+      revealAround(t.x, t.lightY, 4);
+      return;
+    }
+  }
+
   for (const c of chests) {
     const tier = c.tier || 1;
     const tv = TIER_VISUAL[tier];
@@ -1645,34 +1744,46 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
       if (seFloor && !sFloor && !eFloor) ctx.fillRect(wx + TILE - 4, wy + TILE - 4, 4, 4);
     }
 
-    // Front-facing Wall Torches (from sprite sheet) + warm flickering bloom
-    for (let c = startC; c <= endC; c++) {
-      if (isWall(r, c) && !isWall(r + 1, c) && c % 3 === 1) {
-        const tx = c * TILE + TILE / 2;
-        const ty = r * TILE + TILE * 0.64;
-        const flicker = 1 + Math.sin(globalTime * 11 + c * 1.7) * 0.05;
+    // Interactive Wall Torches on this row's south-facing brick facade
+    for (const t of torches) {
+      if (t.r !== r || t.c < startC || t.c > endC) continue;
+      const flicker = t.lit ? 1 + Math.sin(globalTime * 11 + t.c * 1.7) * 0.05 : 1;
 
-        ctx.save();
-        ctx.translate(tx, ty);
+      ctx.save();
+      ctx.translate(t.x, t.y);
+      if (t.lit) {
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
-        const tb = ctx.createRadialGradient(0, -14, 2, 0, -14, 64 * flicker);
-        tb.addColorStop(0, "rgba(251, 146, 60, 0.34)");
+        const tb = ctx.createRadialGradient(0, -14, 2, 0, -14, 68 * flicker);
+        tb.addColorStop(0, "rgba(251, 146, 60, 0.36)");
         tb.addColorStop(1, "rgba(251, 146, 60, 0)");
         ctx.fillStyle = tb;
         ctx.beginPath();
-        ctx.arc(0, -14, 64 * flicker, 0, Math.PI * 2);
+        ctx.arc(0, -14, 68 * flicker, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
-
-        if (mapImages.wallTorch) {
-          const wt = mapImages.wallTorch;
-          const dh = 56 * flicker;
-          const dw = dh * (wt.width / wt.height);
-          ctx.drawImage(wt, -dw / 2, -dh * 0.6, dw, dh);
-        }
-        ctx.restore();
+      } else {
+        ctx.filter = "brightness(0.45) grayscale(0.75)";
       }
+
+      if (mapImages.wallTorch) {
+        const wt = mapImages.wallTorch;
+        const dh = 56 * flicker;
+        const dw = dh * (wt.width / wt.height);
+        ctx.drawImage(wt, -dw / 2, -dh * 0.6, dw, dh);
+      }
+      ctx.filter = "none";
+
+      if (!t.lit && player && Math.hypot(player.x - t.x, player.y - t.y) < 145) {
+        ctx.fillStyle = "#fde68a";
+        ctx.font = "bold 11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#090c12";
+        ctx.strokeText("Bật đuốc [F]", 0, -34);
+        ctx.fillText("Bật đuốc [F]", 0, -34);
+      }
+      ctx.restore();
     }
   };
 
@@ -1807,16 +1918,63 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
 
   ctx.restore();
 
-  // Tactical Fog of War
+  // Raycasted Wall-Occluded Lighting & Fog of War (light CANNOT pass through walls!)
   if (!isExport && fogEnabled && player) {
-    const px = player.x - viewX;
-    const py = player.y - viewY;
-    const radius = player.charName.startsWith("Forest_Ranger") ? 480 : 390;
-    const grad = ctx.createRadialGradient(px, py, radius * 0.45, px, py, radius);
-    grad.addColorStop(0, "rgba(0, 0, 0, 0)");
-    grad.addColorStop(1, "rgba(6, 8, 12, 0.86)");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, viewW, viewH);
+    if (lightCanvas.width !== viewW || lightCanvas.height !== viewH) {
+      lightCanvas.width = viewW;
+      lightCanvas.height = viewH;
+    }
+
+    lCtx.globalCompositeOperation = "source-over";
+    lCtx.clearRect(0, 0, viewW, viewH);
+    lCtx.fillStyle = "rgba(4, 6, 12, 0.92)";
+    lCtx.fillRect(0, 0, viewW, viewH);
+
+    lCtx.globalCompositeOperation = "destination-out";
+
+    const carveLightSource = (lx, ly, radius, rays = 96) => {
+      if (lx + radius < viewX || lx - radius > viewX + viewW || ly + radius < viewY || ly - radius > viewY + viewH) {
+        return;
+      }
+      lCtx.save();
+      lCtx.beginPath();
+      for (let i = 0; i < rays; i++) {
+        const ang = (i * Math.PI * 2) / rays;
+        const hit = castLightRay(lx, ly, ang, radius, false);
+        const sx = hit.x - viewX;
+        const sy = hit.y - viewY;
+        if (i === 0) lCtx.moveTo(sx, sy);
+        else lCtx.lineTo(sx, sy);
+      }
+      lCtx.closePath();
+      lCtx.clip();
+
+      const cx = lx - viewX;
+      const cy = ly - viewY;
+      const grad = lCtx.createRadialGradient(cx, cy, radius * 0.22, cx, cy, radius);
+      grad.addColorStop(0, "rgba(0, 0, 0, 1)");
+      grad.addColorStop(0.65, "rgba(0, 0, 0, 0.85)");
+      grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      lCtx.fillStyle = grad;
+      lCtx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+      lCtx.restore();
+    };
+
+    // Player vision cone / radial LOS
+    const playerRadius = player.charName.startsWith("Forest_Ranger") ? 490 : 410;
+    carveLightSource(player.x, player.y, playerRadius, 144);
+
+    // Permanently lit wall torches (activated with F)
+    for (const t of torches) {
+      if (t.lit) carveLightSource(t.x, t.lightY, 310, 84);
+    }
+
+    // Room campfires
+    for (const b of braziers) {
+      carveLightSource(b.x, b.y, 330, 84);
+    }
+
+    ctx.drawImage(lightCanvas, 0, 0);
   }
 
   if (!isExport) drawMinimap();
