@@ -86,6 +86,7 @@ body {
   justify-content: space-between;
   align-items: flex-start;
   pointer-events: none;
+  z-index: 20;
   gap: 12px;
 }
 
@@ -150,6 +151,7 @@ body {
 .map-switch {
   display: flex;
   gap: 6px;
+  pointer-events: auto;
 }
 
 .map-btn {
