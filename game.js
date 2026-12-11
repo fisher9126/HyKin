@@ -193,8 +193,7 @@ async function loadAssets() {
     chibiWall: "assets/chibi_map/wall_block.jpg",
     chibiWallTop: "assets/chibi_map/wall_top.jpg",
     portalVfx: "assets/chibi_map/portal_vfx.jpg",
-    chestsSheet: "assets/chibi_map/chests_sheet.jpg",
-    propsSheet: "assets/chibi_map/props_sheet.jpg",
+    propsV2: "assets/chibi_map/dungeon_props_v2.jpg",
     trapsSheet: "assets/chibi_map/traps_sheet.jpg",
   };
   for (const [key, src] of Object.entries(mapFiles)) {
@@ -313,21 +312,16 @@ async function loadAssets() {
     return out;
   };
 
-  if (mapImages.chestsSheet) {
-    const cs = mapImages.chestsSheet;
-    const cw = cs.width / 5;
-    const ch = cs.height / 2;
+  if (mapImages.propsV2) {
+    const pv = mapImages.propsV2;
+    const cw = pv.width / 5;
+    const ch = pv.height / 2;
     for (let t = 1; t <= 5; t++) {
-      mapImages[`chestT${t}`] = sliceAndKeyCell(cs, (t - 1) * cw, 0, cw, ch);
-      mapImages[`chestOpenT${t}`] = sliceAndKeyCell(cs, (t - 1) * cw, ch, cw, ch);
+      mapImages[`chestT${t}`] = sliceAndKeyCell(pv, (t - 1) * cw, 0, cw, ch);
     }
-  }
-  if (mapImages.propsSheet) {
-    const ps = mapImages.propsSheet;
-    const pw = ps.width / 4;
-    const ph = ps.height / 2;
-    mapImages.wallTorch = sliceAndKeyCell(ps, 2 * pw, ph, pw, ph);
-    mapImages.campfire = sliceAndKeyCell(ps, 3 * pw, ph, pw, ph);
+    mapImages.chestOpen = sliceAndKeyCell(pv, 0, ch, cw, ch);
+    mapImages.wallTorch = sliceAndKeyCell(pv, cw, ch, cw, ch);
+    mapImages.campfire = sliceAndKeyCell(pv, 2 * cw, ch, cw, ch);
   }
   if (mapImages.trapsSheet) {
     const ts = mapImages.trapsSheet;
@@ -1436,14 +1430,12 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
       ctx.strokeStyle = "#090c12";
       ctx.strokeText(tv.label, 0, -tv.size * 0.52);
       ctx.fillText(tv.label, 0, -tv.size * 0.52);
-    } else {
-      const openImg = mapImages[`chestOpenT${tier}`] || mapImages.chestOpenT1;
-      if (openImg) {
-        const aspect = openImg.width / openImg.height;
-        const dh = tv.size * 0.92;
-        const dw = dh * aspect;
-        ctx.drawImage(openImg, -dw / 2, -dh * 0.56, dw, dh);
-      }
+    } else if (mapImages.chestOpen) {
+      const openImg = mapImages.chestOpen;
+      const aspect = openImg.width / openImg.height;
+      const dh = tv.size * 0.92;
+      const dw = dh * aspect;
+      ctx.drawImage(openImg, -dw / 2, -dh * 0.56, dw, dh);
     }
     ctx.restore();
   }
