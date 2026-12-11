@@ -551,22 +551,32 @@ function initGame(selectedChar = "Valkyrie_1") {
   ];
   braziers = brazierTiles.map(([c, r]) => tileCenter(c, r));
 
-  // Interactive Wall Torches (all start unlit; press [F] near any torch to light it!)
-  torches = [];
-  for (let r = 0; r < MAP_ROWS - 1; r++) {
-    for (let c = 0; c < MAP_COLS; c++) {
-      if (mapGrid[r][c] === 1 && mapGrid[r + 1][c] === 0 && c % 3 === 1) {
-        torches.push({
-          r,
-          c,
-          x: c * TILE + TILE / 2,
-          y: r * TILE + TILE * 0.64,
-          lightY: (r + 1) * TILE + 12,
-          lit: false,
-        });
-      }
-    }
-  }
+  // Symmetrical Per-Room Wall Torches (all start unlit; press [F] near a torch to light it!)
+  const roomTorchSpecs = [
+    // 0: Sảnh Trung Tâm
+    [16, 10, 0], [23, 10, 0], [17, 13, 0], [22, 17, 0],
+    // 1: Kho Vũ Khí (Tây)
+    [4, 9, 1], [10, 9, 1], [7, 13, 1], [7, 16, 1],
+    // 2: Kho Báu (Đông)
+    [29, 9, 2], [35, 9, 2], [32, 13, 2], [32, 16, 2],
+    // 3: Điện Cổng Thoát (Bắc)
+    [15, 1, 3], [19, 1, 3], [24, 1, 3],
+    // 4: Hầm Mộ Cổ (Nam)
+    [15, 21, 4], [24, 21, 4], [17, 24, 4], [22, 24, 4],
+    // 5: Mật Thất Tây Bắc
+    [4, 1, 5], [9, 1, 5], [6, 5, 5],
+    // 6: Lò Luyện Đông Nam
+    [30, 21, 6], [35, 21, 6], [33, 25, 6],
+  ];
+  torches = roomTorchSpecs.map(([c, r, roomIdx]) => ({
+    r,
+    c,
+    roomIdx,
+    x: c * TILE + TILE / 2,
+    y: r * TILE + TILE * 0.64,
+    lightY: (r + 1) * TILE + 12,
+    lit: false,
+  }));
 
   // Decorative crates/barrels
   const propCoords = [
@@ -980,6 +990,15 @@ function interact() {
       addFloatingText(t.x, t.y - 26, "🔥 Đã bật đuốc!", "#fbbf24", 1.15);
       spawnHitSparks(t.x, t.y - 12, "#fb923c", 10);
       revealAround(t.x, t.lightY, 4);
+
+      const roomTorches = torches.filter((x) => x.roomIdx === t.roomIdx);
+      if (roomTorches.length > 0 && roomTorches.every((x) => x.lit)) {
+        const rm = rooms[t.roomIdx];
+        if (rm) {
+          rm.lit = true;
+          showBanner(`✨ Đã thắp sáng toàn bộ ${rm.name}!`, 2400);
+        }
+      }
       return;
     }
   }
@@ -1455,6 +1474,15 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
       addFloatingText(t.x, t.y - 26, "🔥 Đã bật đuốc!", "#fbbf24", 1.15);
       spawnHitSparks(t.x, t.y - 12, "#fb923c", 10);
       revealAround(t.x, t.lightY, 4);
+
+      const roomTorches = torches.filter((x) => x.roomIdx === t.roomIdx);
+      if (roomTorches.length > 0 && roomTorches.every((x) => x.lit)) {
+        const rm = rooms[t.roomIdx];
+        if (rm) {
+          rm.lit = true;
+          showBanner(`✨ Đã thắp sáng toàn bộ ${rm.name}!`, 2400);
+        }
+      }
       return;
     }
   }
@@ -1934,10 +1962,26 @@ function draw(viewX = camera.x, viewY = camera.y, viewW = canvas.width, viewH = 
     carveSoftCircle(player.x, player.y, playerRadius);
 
     for (const t of torches) {
-      if (t.lit) carveSoftCircle(t.x, t.lightY, 240);
+      if (t.lit) carveSoftCircle(t.x, t.lightY, 360);
     }
     for (const b of braziers) {
       carveSoftCircle(b.x, b.y, 260);
+    }
+    // If all torches in a room are lit, illuminate the entire room smoothly!
+    for (const rm of rooms) {
+      if (!rm.lit) continue;
+      const rx = rm.c1 * TILE - viewX - 48;
+      const ry = rm.r1 * TILE - viewY - 48;
+      const rw = (rm.c2 - rm.c1 + 1) * TILE + 96;
+      const rh = (rm.r2 - rm.r1 + 1) * TILE + 96;
+      const rcx = rx + rw / 2;
+      const rcy = ry + rh / 2;
+      const maxR = Math.hypot(rw, rh) * 0.55;
+      const rg = lCtx.createRadialGradient(rcx, rcy, maxR * 0.4, rcx, rcy, maxR);
+      rg.addColorStop(0, "rgba(0, 0, 0, 1)");
+      rg.addColorStop(1, "rgba(0, 0, 0, 0)");
+      lCtx.fillStyle = rg;
+      lCtx.fillRect(rx, ry, rw, rh);
     }
 
     ctx.drawImage(lightCanvas, 0, 0);
