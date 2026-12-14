@@ -165,14 +165,21 @@ class PixelDungeonScene extends Phaser.Scene {
     this.spawnTimer = 2.5;
     this.gameEnded = false;
 
-    // 1. Render all 15 TMX layers: bake static tiles into crisp 16px canvas scaled 4x, and spawn animated tiles as sprites!
+    // 1. Render all 15 TMX layers: bake static tiles into crisp 16px canvas scaled 4x, arch overhangs on top of player, and animated/door sprites!
     const staticCanvas = document.createElement("canvas");
     staticCanvas.width = this.mapCols * SRC_TILE;
     staticCanvas.height = this.mapRows * SRC_TILE;
     const sCtx = staticCanvas.getContext("2d");
     sCtx.imageSmoothingEnabled = false;
 
+    const overhangCanvas = document.createElement("canvas");
+    overhangCanvas.width = this.mapCols * SRC_TILE;
+    overhangCanvas.height = this.mapRows * SRC_TILE;
+    const oCtx = overhangCanvas.getContext("2d");
+    oCtx.imageSmoothingEnabled = false;
+
     this.animTiles = [];
+    this.doorSprites = [];
     const animMap = mapData.animations || {};
 
     for (let li = 0; li < mapData.layers.length; li++) {
@@ -198,15 +205,25 @@ class PixelDungeonScene extends Phaser.Scene {
             dur: (animFrames[0].duration || 150) / 1000,
             phase: ((c * 7 + r * 13) % 5) * 0.08,
           });
+        } else if (info.ts.name === "doors_lever_chest_animation" && (info.frame % info.ts.columns) < 10) {
+          const sp = this.add.sprite(c * TILE + TILE / 2, r * TILE + TILE / 2, `ts_${info.ts.name}`, info.frame)
+            .setScale(PIXEL_SCALE)
+            .setFlip(info.flipX, info.flipY)
+            .setDepth(-20);
+          this.doorSprites.push({ sp, x: c * TILE + TILE / 2, y: r * TILE + TILE / 2, cols: info.ts.columns, baseFrame: info.frame, opened: false });
         } else {
+          const col = info.frame % info.ts.columns;
+          const row = Math.floor(info.frame / info.ts.columns);
+          const isArchOverhang = layer.name === "Walls" && info.ts.name === "walls_floor" && row === 25 && col >= 4;
+          const targetCtx = isArchOverhang ? oCtx : sCtx;
           const srcImg = this.textures.get(`ts_${info.ts.name}`).getSourceImage();
-          const sx = (info.frame % info.ts.columns) * SRC_TILE;
-          const sy = Math.floor(info.frame / info.ts.columns) * SRC_TILE;
-          sCtx.save();
-          sCtx.translate(c * SRC_TILE + (info.flipX ? SRC_TILE : 0), r * SRC_TILE + (info.flipY ? SRC_TILE : 0));
-          sCtx.scale(info.flipX ? -1 : 1, info.flipY ? -1 : 1);
-          sCtx.drawImage(srcImg, sx, sy, SRC_TILE, SRC_TILE, 0, 0, SRC_TILE, SRC_TILE);
-          sCtx.restore();
+          const sx = col * SRC_TILE;
+          const sy = row * SRC_TILE;
+          targetCtx.save();
+          targetCtx.translate(c * SRC_TILE + (info.flipX ? SRC_TILE : 0), r * SRC_TILE + (info.flipY ? SRC_TILE : 0));
+          targetCtx.scale(info.flipX ? -1 : 1, info.flipY ? -1 : 1);
+          targetCtx.drawImage(srcImg, sx, sy, SRC_TILE, SRC_TILE, 0, 0, SRC_TILE, SRC_TILE);
+          targetCtx.restore();
         }
       }
     }
@@ -216,6 +233,12 @@ class PixelDungeonScene extends Phaser.Scene {
     this.add.image(this.worldW / 2, this.worldH / 2, "tmx_static_baked")
       .setDisplaySize(this.worldW, this.worldH)
       .setDepth(-100);
+
+    if (this.textures.exists("tmx_overhang_baked")) this.textures.remove("tmx_overhang_baked");
+    this.textures.addCanvas("tmx_overhang_baked", overhangCanvas);
+    this.add.image(this.worldW / 2, this.worldH / 2, "tmx_overhang_baked")
+      .setDisplaySize(this.worldW, this.worldH)
+      .setDepth(4500);
 
     // 2. Player
     const spPos = tileCenter(...mapData.spawn);
@@ -567,6 +590,16 @@ class PixelDungeonScene extends Phaser.Scene {
 
     const p = this.player;
     if (!p) return;
+
+    // Auto-open doors when player approaches
+    for (const ds of (this.doorSprites || [])) {
+      if (!ds.opened && Math.hypot(p.x - ds.x, p.y - ds.y) < 110) {
+        ds.opened = true;
+        const maxFrame = ds.baseFrame + ds.cols * 12;
+        if (ds.sp.texture.has(maxFrame)) ds.sp.setFrame(maxFrame);
+        else ds.sp.setAlpha(0.2);
+      }
+    }
 
     if (!this.gameEnded) {
       p.attackCd = Math.max(0, p.attackCd - dt);
